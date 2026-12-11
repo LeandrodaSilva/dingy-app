@@ -1,0 +1,64 @@
+{
+  "messages": [
+    {
+      "id": "cb63110f-8e3c-4d39-acd0-341f8333fc77",
+      "at": 1797004769392,
+      "parentId": "f1ae1f62-06e2-4235-96bd-1e31469813ae",
+      "role": "bot",
+      "kind": "activity",
+      "tool": {
+        "name": "Bash",
+        "spoken": "running a command",
+        "step": {
+          "activity": "command",
+          "target": "echo hi"
+        },
+        "summary": "echo hi",
+        "input": "{\n  \"command\": \"echo hi\"\n}",
+        "itemId": "tu-51421-3",
+        "ok": true,
+        "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+      },
+      "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+      "requestMessageId": "9b333001-deb9-44fe-b302-77bdb51eb9cc"
+    },
+    {
+      "id": "261d789c-d5af-4979-be88-3db4396286a0",
+      "at": 1797004769403,
+      "parentId": "cb63110f-8e3c-4d39-acd0-341f8333fc77",
+      "role": "bot",
+      "kind": "digest",
+      "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+      "digest": {
+        "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+        "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+        "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+        "at": 1797004769403,
+        "durationMs": 14,
+        "tools": [
+          {
+            "name": "Bash",
+            "count": 1,
+            "failed": 0,
+            "sample": "echo hi"
+          }
+        ],
+        "toolCalls": 1,
+        "memory": [],
+        "reply": "hello from fake claude",
+        "usage": {
+          "input": 12,
+          "output": 5,
+          "cachedInput": 2,
+          "costUsd": 0.01
+        },
+        "hookCoverage": "preview"
+      },
+      "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+      "requestMessageId": "9b333001-deb9-44fe-b302-77bdb51eb9cc",
+      "turnSucceeded": true
+    }
+  ],
+  "hasMore": true,
+  "activeLeafId": "261d789c-d5af-4979-be88-3db4396286a0"
+}

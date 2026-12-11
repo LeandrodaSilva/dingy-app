@@ -201,6 +201,13 @@ async function main() {
   const preseeded = (await json(`${SIDECAR}/api/bots`, asDevice())).body.bots ?? [];
   for (const extra of preseeded) {
     if (extra.id === bot.id) continue;
+    if (extra.defaultBot) {
+      const hidden = await json(`${HARNESS}/api/bots/${extra.id}`, {
+        method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ sidebarHidden: true }),
+      });
+      if (hidden.status !== 200) throw new Error(`could not hide MausBot: ${JSON.stringify(hidden.body)}`);
+      continue;
+    }
     const removed = await json(`${HARNESS}/api/bots/${extra.id}`, { method: "DELETE" });
     if (removed.status !== 200) {
       throw new Error(`could not remove the seeded starter bot: ${JSON.stringify(removed.body)}`);

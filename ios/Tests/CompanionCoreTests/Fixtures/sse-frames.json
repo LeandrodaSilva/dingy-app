@@ -1,0 +1,116 @@
+[
+  {
+    "kind": "hello",
+    "cursor": "753bdb5d:7",
+    "resumed": false
+  },
+  {
+    "kind": "bot",
+    "bot": {
+      "id": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+      "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "name": "Pesto",
+      "title": "",
+      "description": "",
+      "soul": "",
+      "soulHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "notifications": true,
+      "color": "yellow",
+      "mascotMaterial": "matte",
+      "mascotBody": "cursor",
+      "unread": false,
+      "modelSelection": {
+        "instanceId": "claude",
+        "model": "claude-sonnet-5-5"
+      },
+      "createdAt": 1797004769047,
+      "avatarUrl": null,
+      "autoApprove": false,
+      "approvalMode": "full",
+      "waitingForTeammates": false,
+      "mainThreadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "tasks": [
+        {
+          "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+          "title": "Main",
+          "createdAt": 1797004769047,
+          "updatedAt": 1797004769047,
+          "lastThreadOrderAt": 1797004769047,
+          "unread": false,
+          "activity": "idle",
+          "busy": false,
+          "titleFromFirstMessage": true,
+          "titleMode": "automatic",
+          "modelSelection": {
+            "instanceId": "claude",
+            "model": "claude-sonnet-5-5"
+          },
+          "followsBotModel": true,
+          "waitingForTeammates": false
+        }
+      ]
+    },
+    "seq": 8
+  },
+  {
+    "kind": "message",
+    "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+    "message": {
+      "id": "abee5dba-5fd1-4425-aa76-23859ff86a12",
+      "at": 1797004769102,
+      "parentId": "79cdd75e-16ad-4a72-8a27-982c079122cc",
+      "role": "user",
+      "kind": "text",
+      "text": "fixture message 0"
+    },
+    "seq": 9
+  },
+  {
+    "kind": "bot",
+    "bot": {
+      "id": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+      "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "name": "Pesto",
+      "title": "",
+      "description": "",
+      "soul": "",
+      "soulHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "notifications": true,
+      "color": "yellow",
+      "mascotMaterial": "matte",
+      "mascotBody": "cursor",
+      "unread": false,
+      "modelSelection": {
+        "instanceId": "claude",
+        "model": "claude-sonnet-5-5"
+      },
+      "createdAt": 1797004769047,
+      "avatarUrl": null,
+      "autoApprove": false,
+      "approvalMode": "full",
+      "waitingForTeammates": false,
+      "mainThreadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "tasks": [
+        {
+          "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+          "title": "Main",
+          "createdAt": 1797004769047,
+          "updatedAt": 1797004769102,
+          "lastThreadOrderAt": 1797004769102,
+          "unread": false,
+          "activity": "idle",
+          "busy": false,
+          "titleFromFirstMessage": true,
+          "titleMode": "automatic",
+          "modelSelection": {
+            "instanceId": "claude",
+            "model": "claude-sonnet-5-5"
+          },
+          "followsBotModel": true,
+          "waitingForTeammates": false
+        }
+      ]
+    },
+    "seq": 11
+  }
+]

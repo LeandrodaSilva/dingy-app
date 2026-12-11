@@ -1,0 +1,86 @@
+{
+  "section": "",
+  "label": "General",
+  "entries": [
+    {
+      "id": "ebcf29e8-46da-47ea-8839-2f1e80a3df8c",
+      "kind": "person",
+      "name": "Ada Lovelace",
+      "detail": "Runs the team",
+      "aliases": [
+        "Ada"
+      ],
+      "key": "person:ada lovelace",
+      "status": "accepted",
+      "source": {
+        "botId": "",
+        "botName": "you",
+        "threadId": "",
+        "at": 1797004770278
+      },
+      "updatedAt": 1797004770284,
+      "replaces": [],
+      "revision": "6ccbddc03d8ed6d2d83f1255e6f3502467e411e5e9ab74bd9b0913c5844916d3"
+    },
+    {
+      "id": "784ab8f2-79e0-485e-9816-c3cb67cce271",
+      "kind": "place",
+      "name": "Launch plan",
+      "detail": "Notion, Marketing space",
+      "aliases": [],
+      "key": "place:launch plan",
+      "status": "accepted",
+      "source": {
+        "botId": "",
+        "botName": "you",
+        "threadId": "",
+        "at": 1797004770291
+      },
+      "updatedAt": 1797004770296,
+      "replaces": [],
+      "revision": "3db4b0e312072a537a9412d2c94dee8a649d66d46133503c1ea4c85f90e2405a"
+    },
+    {
+      "id": "0a31c73e-125e-44b5-a829-03716ee81161",
+      "kind": "decision",
+      "name": "Ship Android first",
+      "detail": "Decided in the Monday sync",
+      "aliases": [],
+      "key": "decision:ship android first",
+      "status": "accepted",
+      "source": {
+        "botId": "",
+        "botName": "you",
+        "threadId": "",
+        "at": 1797004770303
+      },
+      "updatedAt": 1797004770308,
+      "replaces": [],
+      "revision": "28f9c80325a789112edde901da4dad4cd813f516e88f220b4f829d0fb05e76d3"
+    },
+    {
+      "id": "5b2115f2-1417-4d10-aeac-6df5cf032a6d",
+      "kind": "term",
+      "name": "MCHQ",
+      "detail": "MissionControlHQ, the old name",
+      "aliases": [],
+      "key": "term:mchq",
+      "status": "accepted",
+      "source": {
+        "botId": "",
+        "botName": "you",
+        "threadId": "",
+        "at": 1797004770315
+      },
+      "updatedAt": 1797004770320,
+      "replaces": [],
+      "revision": "9bce146eb1eb8f5ab6d161c19cab685fefdb54c15c0f5de6bae71a6e518c6a47"
+    }
+  ],
+  "loadedIds": [
+    "5b2115f2-1417-4d10-aeac-6df5cf032a6d",
+    "0a31c73e-125e-44b5-a829-03716ee81161",
+    "784ab8f2-79e0-485e-9816-c3cb67cce271",
+    "ebcf29e8-46da-47ea-8839-2f1e80a3df8c"
+  ]
+}

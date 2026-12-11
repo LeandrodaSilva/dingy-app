@@ -1,0 +1,943 @@
+{
+  "cursor": "753bdb5d:243",
+  "bots": [
+    {
+      "id": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+      "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "name": "Pesto",
+      "title": "",
+      "description": "",
+      "soul": "",
+      "soulHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "notifications": true,
+      "color": "yellow",
+      "mascotMaterial": "matte",
+      "mascotBody": "cursor",
+      "unread": true,
+      "modelSelection": {
+        "instanceId": "claude",
+        "model": "claude-sonnet-5-5"
+      },
+      "createdAt": 1797004769047,
+      "avatarUrl": null,
+      "autoApprove": false,
+      "activity": "idle",
+      "busy": false,
+      "approvalMode": "full",
+      "waitingForTeammates": false,
+      "mainThreadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+      "tasks": [
+        {
+          "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+          "title": "Main",
+          "createdAt": 1797004769047,
+          "updatedAt": 1797004769403,
+          "lastThreadOrderAt": 1797004769402,
+          "unread": true,
+          "activity": "idle",
+          "busy": false,
+          "titleFromFirstMessage": true,
+          "titleMode": "automatic",
+          "cwd": "/fixture-home/.openmausbot/task-workspaces/99be9ca2-fb06-476d-9307-6adab57e1bba/a7972603-1891-41e0-a348-2dac1cd66e18",
+          "usage": {
+            "input": 36,
+            "output": 15,
+            "cachedInput": 6,
+            "costUsd": 0.03,
+            "turns": 2,
+            "lastTurn": {
+              "input": 12,
+              "output": 5,
+              "cachedInput": 2,
+              "costUsd": 0.01
+            },
+            "context": {
+              "tokens": 12,
+              "window": 1000000
+            }
+          },
+          "modelSelection": {
+            "instanceId": "claude",
+            "model": "claude-sonnet-5-5"
+          },
+          "followsBotModel": true,
+          "waitingForTeammates": false
+        }
+      ],
+      "messages": [
+        {
+          "id": "79cdd75e-16ad-4a72-8a27-982c079122cc",
+          "at": 1797004769047,
+          "parentId": null,
+          "role": "bot",
+          "kind": "text",
+          "text": "Hi Ada, I'm Waffle. What would you like me to do?",
+          "setupOffer": true,
+          "setupChoices": [
+            "Research and digging into topics",
+            "Keeping an eye on things for me",
+            "Email, calendar and messages",
+            "Bookings, shopping and errands",
+            "Data, spreadsheets and reports"
+          ]
+        },
+        {
+          "id": "abee5dba-5fd1-4425-aa76-23859ff86a12",
+          "at": 1797004769102,
+          "parentId": "79cdd75e-16ad-4a72-8a27-982c079122cc",
+          "role": "user",
+          "kind": "text",
+          "text": "fixture message 0",
+          "requestPending": true
+        },
+        {
+          "id": "16c5ceb8-0ae5-4487-95b5-c493313ff8c0",
+          "at": 1797004769238,
+          "parentId": "abee5dba-5fd1-4425-aa76-23859ff86a12",
+          "role": "user",
+          "kind": "text",
+          "text": "fixture message 1",
+          "steered": true
+        },
+        {
+          "id": "ff4fb87d-e392-4035-9b83-c66d757fbd7e",
+          "at": 1797004769263,
+          "parentId": "16c5ceb8-0ae5-4487-95b5-c493313ff8c0",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+          "itemId": "text-a5f34074-e944-4708-9969-510ddf32b8fd",
+          "requestMessageId": "abee5dba-5fd1-4425-aa76-23859ff86a12"
+        },
+        {
+          "id": "a17f52cf-f400-401a-b0ce-0a628db9b78e",
+          "at": 1797004769265,
+          "parentId": "ff4fb87d-e392-4035-9b83-c66d757fbd7e",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51421-1",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+          "requestMessageId": "abee5dba-5fd1-4425-aa76-23859ff86a12"
+        },
+        {
+          "id": "d9e4b84b-929d-40d6-b647-9fc1a8498192",
+          "at": 1797004769270,
+          "parentId": "a17f52cf-f400-401a-b0ce-0a628db9b78e",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+          "itemId": "text-fc3b51b8-d140-4422-b238-5a05a636f101",
+          "requestMessageId": "abee5dba-5fd1-4425-aa76-23859ff86a12",
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769288,
+          "turnSucceeded": true
+        },
+        {
+          "id": "39df8da2-77a0-4457-87ae-74110c725ae2",
+          "at": 1797004769271,
+          "parentId": "d9e4b84b-929d-40d6-b647-9fc1a8498192",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51421-2",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+          "requestMessageId": "abee5dba-5fd1-4425-aa76-23859ff86a12"
+        },
+        {
+          "id": "67a05456-53bc-4927-8904-1778f6336806",
+          "at": 1797004769291,
+          "parentId": "39df8da2-77a0-4457-87ae-74110c725ae2",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×2 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+            "at": 1797004769290,
+            "durationMs": 113,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 2,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 2,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 24,
+              "output": 10,
+              "cachedInput": 4,
+              "costUsd": 0.02
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "4bec2f7a-e509-400d-8c10-b7b7b2b7c3f2",
+          "requestMessageId": "abee5dba-5fd1-4425-aa76-23859ff86a12",
+          "turnSucceeded": true
+        },
+        {
+          "id": "9b333001-deb9-44fe-b302-77bdb51eb9cc",
+          "at": 1797004769370,
+          "parentId": "67a05456-53bc-4927-8904-1778f6336806",
+          "role": "user",
+          "kind": "text",
+          "text": "fixture message 2",
+          "requestPending": false
+        },
+        {
+          "id": "f1ae1f62-06e2-4235-96bd-1e31469813ae",
+          "at": 1797004769392,
+          "parentId": "9b333001-deb9-44fe-b302-77bdb51eb9cc",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+          "itemId": "text-c8e0cc5d-550c-4745-9c4b-5665152e2b19",
+          "requestMessageId": "9b333001-deb9-44fe-b302-77bdb51eb9cc",
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769402,
+          "turnSucceeded": true
+        },
+        {
+          "id": "cb63110f-8e3c-4d39-acd0-341f8333fc77",
+          "at": 1797004769392,
+          "parentId": "f1ae1f62-06e2-4235-96bd-1e31469813ae",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51421-3",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+          "requestMessageId": "9b333001-deb9-44fe-b302-77bdb51eb9cc"
+        },
+        {
+          "id": "261d789c-d5af-4979-be88-3db4396286a0",
+          "at": 1797004769403,
+          "parentId": "cb63110f-8e3c-4d39-acd0-341f8333fc77",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a7972603-1891-41e0-a348-2dac1cd66e18",
+            "at": 1797004769403,
+            "durationMs": 14,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "cachedInput": 2,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "41ebddfd-6fb6-49b4-9f7b-c9fbd0b776c1",
+          "requestMessageId": "9b333001-deb9-44fe-b302-77bdb51eb9cc",
+          "turnSucceeded": true
+        }
+      ],
+      "activeLeafId": "261d789c-d5af-4979-be88-3db4396286a0"
+    },
+    {
+      "id": "1129c7e9-ff33-402e-838d-5f15c975e44e",
+      "threadId": "5b5cb8be-3b1a-4f04-857b-cfe3292caa15",
+      "name": "MausBot",
+      "title": "",
+      "description": "",
+      "soul": "",
+      "soulHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "notifications": true,
+      "color": "chrome",
+      "unread": false,
+      "modelSelection": {
+        "instanceId": "claude",
+        "model": "claude-sonnet-5-5"
+      },
+      "createdAt": 1797004768705,
+      "chiefOfStaff": true,
+      "hidden": false,
+      "defaultBot": {},
+      "sidebarHidden": true,
+      "managedSections": [
+        "Fixtures"
+      ],
+      "approvalMode": "full",
+      "waitingForTeammates": false,
+      "mainThreadId": "5b5cb8be-3b1a-4f04-857b-cfe3292caa15",
+      "avatarUrl": null,
+      "tasks": [
+        {
+          "threadId": "5b5cb8be-3b1a-4f04-857b-cfe3292caa15",
+          "title": "Main",
+          "createdAt": 1797004768705,
+          "updatedAt": 1797004768729,
+          "unread": false,
+          "activity": "idle",
+          "busy": false,
+          "modelSelection": {
+            "instanceId": "claude",
+            "model": "claude-sonnet-5-5"
+          },
+          "followsBotModel": true,
+          "waitingForTeammates": false
+        }
+      ],
+      "messages": [
+        {
+          "id": "2e862c9e-4077-41bc-a598-0af0211d09c4",
+          "at": 1797004768729,
+          "parentId": null,
+          "role": "bot",
+          "kind": "options",
+          "text": "Hey! I'm MausBot. I'm new here. I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot. I'm taking a look around to see if there's anything I can pick up for you. I'll follow up in a moment.",
+          "helperIntro": true,
+          "card": {
+            "title": "Hey! I'm MausBot. I'm new here.",
+            "subtitle": "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot. I'm taking a look around to see if there's anything I can pick up for you. I'll follow up in a moment.",
+            "options": [
+              "What are my bots up to?",
+              "Set up a bot for my inbox",
+              "Make me a morning routine",
+              "How do I connect my email?"
+            ],
+            "fixedOptions": true
+          }
+        }
+      ],
+      "activeLeafId": "2e862c9e-4077-41bc-a598-0af0211d09c4"
+    }
+  ],
+  "botQueuedMessages": {},
+  "sections": [
+    "Fixtures"
+  ],
+  "departmentMeta": {
+    "members": {},
+    "coordination": {
+      "enabled": false,
+      "mode": "all"
+    }
+  },
+  "groups": [
+    {
+      "id": "ad87b0c3-28de-4953-98f0-b74f78db4b3a",
+      "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+      "name": "Fixtures",
+      "memberIds": [
+        "99be9ca2-fb06-476d-9307-6adab57e1bba"
+      ],
+      "defaultResponder": {
+        "kind": "member",
+        "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba"
+      },
+      "bulletin": "",
+      "unread": true,
+      "createdAt": 1797004769515,
+      "busyBotId": null,
+      "section": "Fixtures",
+      "tasks": [
+        {
+          "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+          "title": "room fixture message 0",
+          "createdAt": 1797004769515,
+          "updatedAt": 1797004770078,
+          "lastThreadOrderAt": 1797004770078,
+          "titleFromFirstMessage": true,
+          "titleMode": "automatic",
+          "pinnedCwd": null,
+          "unread": true,
+          "working": false,
+          "busyBotId": null
+        }
+      ],
+      "setupCompletedAt": 1797004769515,
+      "setupSkippedAt": null,
+      "pinnedCwd": null,
+      "description": null,
+      "turnTimeoutMinutes": null,
+      "usage": {
+        "input": 60,
+        "output": 25,
+        "costUsd": 0.05,
+        "turns": 5,
+        "cachedInput": 10,
+        "lastTurn": {
+          "input": 12,
+          "output": 5,
+          "cachedInput": 2,
+          "costUsd": 0.01
+        },
+        "lastSpeaker": {
+          "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+          "name": "Pesto"
+        }
+      },
+      "memberContext": {
+        "99be9ca2-fb06-476d-9307-6adab57e1bba": {
+          "tokens": 12,
+          "window": 1000000
+        }
+      },
+      "working": false,
+      "queue": [],
+      "chiefAbsent": null,
+      "messages": [
+        {
+          "id": "eb2d6d04-b25c-4747-9c66-af41ac8ac1d9",
+          "at": 1797004769537,
+          "parentId": null,
+          "role": "user",
+          "kind": "text",
+          "text": "room fixture message 0",
+          "channelMode": "chat",
+          "via": "api"
+        },
+        {
+          "id": "c4565f66-d4ef-4291-9c26-895b743ff618",
+          "at": 1797004769559,
+          "parentId": "eb2d6d04-b25c-4747-9c66-af41ac8ac1d9",
+          "role": "bot",
+          "kind": "activity",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow"
+          },
+          "tool": {
+            "name": "Pesto's recent-work brief covers 1 private chat with you",
+            "ok": true
+          }
+        },
+        {
+          "id": "99ea53ad-6b11-4199-8007-f8c7164baefa",
+          "at": 1797004769648,
+          "parentId": "c4565f66-d4ef-4291-9c26-895b743ff618",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "da15ec42-5ea3-44c2-b515-af06c5293aee",
+          "itemId": "text-030d306c-37a3-49c5-9c3a-b434b4f22c2a",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769550
+          },
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769658,
+          "turnSucceeded": true
+        },
+        {
+          "id": "c13fe632-c94b-426b-adab-b932508038ba",
+          "at": 1797004769648,
+          "parentId": "99ea53ad-6b11-4199-8007-f8c7164baefa",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51425-1",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "da15ec42-5ea3-44c2-b515-af06c5293aee",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769550
+          }
+        },
+        {
+          "id": "5725252b-08cd-4943-8165-4e124e4b268c",
+          "at": 1797004769658,
+          "parentId": "c13fe632-c94b-426b-adab-b932508038ba",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "da15ec42-5ea3-44c2-b515-af06c5293aee",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+            "at": 1797004769658,
+            "durationMs": 87,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "da15ec42-5ea3-44c2-b515-af06c5293aee",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769550
+          }
+        },
+        {
+          "id": "b6439b5a-a0fe-4476-9486-25a2753ed809",
+          "at": 1797004769678,
+          "parentId": "5725252b-08cd-4943-8165-4e124e4b268c",
+          "role": "user",
+          "kind": "text",
+          "text": "room fixture message 1",
+          "channelMode": "chat",
+          "via": "api"
+        },
+        {
+          "id": "db64c3d5-3562-49fc-a41e-7bddaeb06ca3",
+          "at": 1797004769691,
+          "parentId": "b6439b5a-a0fe-4476-9486-25a2753ed809",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "604d4b9a-1440-490b-a91d-93f3ccf8c1a1",
+          "itemId": "text-c94d27a5-de14-41e9-8cc2-95afc1db3a28",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769680
+          },
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769701,
+          "turnSucceeded": true
+        },
+        {
+          "id": "521c7ad0-b465-4aa3-b381-9dc57a4021c3",
+          "at": 1797004769692,
+          "parentId": "db64c3d5-3562-49fc-a41e-7bddaeb06ca3",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51425-2",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "604d4b9a-1440-490b-a91d-93f3ccf8c1a1",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769680
+          }
+        },
+        {
+          "id": "c7ee2025-c5b0-4fd6-96bf-8d43d809078b",
+          "at": 1797004769702,
+          "parentId": "521c7ad0-b465-4aa3-b381-9dc57a4021c3",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "604d4b9a-1440-490b-a91d-93f3ccf8c1a1",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+            "at": 1797004769702,
+            "durationMs": 12,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "604d4b9a-1440-490b-a91d-93f3ccf8c1a1",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769680
+          }
+        },
+        {
+          "id": "85b42331-e187-43a2-8eae-8d1721bcb9bc",
+          "at": 1797004769802,
+          "parentId": "c7ee2025-c5b0-4fd6-96bf-8d43d809078b",
+          "role": "user",
+          "kind": "text",
+          "text": "room fixture message 2",
+          "channelMode": "chat",
+          "via": "api"
+        },
+        {
+          "id": "7a87f501-5f80-4324-95fb-34d5c38002a4",
+          "at": 1797004769817,
+          "parentId": "85b42331-e187-43a2-8eae-8d1721bcb9bc",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "ec4e5469-3eee-4d0c-9a45-a663181d1b1b",
+          "itemId": "text-244845b0-36be-4f1d-982a-97fe6b993c4f",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769804
+          },
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769826,
+          "turnSucceeded": true
+        },
+        {
+          "id": "3c79d8dc-4986-412b-aaaf-8df93a17e76d",
+          "at": 1797004769818,
+          "parentId": "7a87f501-5f80-4324-95fb-34d5c38002a4",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51425-3",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "ec4e5469-3eee-4d0c-9a45-a663181d1b1b",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769804
+          }
+        },
+        {
+          "id": "920a7f29-8e09-40a6-83e7-9410136fdcfc",
+          "at": 1797004769826,
+          "parentId": "3c79d8dc-4986-412b-aaaf-8df93a17e76d",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "ec4e5469-3eee-4d0c-9a45-a663181d1b1b",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+            "at": 1797004769826,
+            "durationMs": 10,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "ec4e5469-3eee-4d0c-9a45-a663181d1b1b",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769804
+          }
+        },
+        {
+          "id": "da41daab-600d-4fc5-9d70-fc23bd886d25",
+          "at": 1797004769928,
+          "parentId": "920a7f29-8e09-40a6-83e7-9410136fdcfc",
+          "role": "user",
+          "kind": "text",
+          "text": "room fixture message 3",
+          "channelMode": "chat",
+          "via": "api"
+        },
+        {
+          "id": "f6a7a66f-c306-41b7-855e-32fb4000516b",
+          "at": 1797004769946,
+          "parentId": "da41daab-600d-4fc5-9d70-fc23bd886d25",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "6355ddab-6444-4a73-a3ea-5813b02cb27b",
+          "itemId": "text-867ba8b3-2c66-4da4-ba7f-23a5e5375a19",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769931
+          },
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004769955,
+          "turnSucceeded": true
+        },
+        {
+          "id": "ed44dd5e-691c-4c32-af6d-1cb928af67fe",
+          "at": 1797004769947,
+          "parentId": "f6a7a66f-c306-41b7-855e-32fb4000516b",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51425-4",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "6355ddab-6444-4a73-a3ea-5813b02cb27b",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769931
+          }
+        },
+        {
+          "id": "930a7cac-dc41-4ce5-b113-2892d076fba7",
+          "at": 1797004769955,
+          "parentId": "ed44dd5e-691c-4c32-af6d-1cb928af67fe",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "6355ddab-6444-4a73-a3ea-5813b02cb27b",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+            "at": 1797004769955,
+            "durationMs": 11,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "6355ddab-6444-4a73-a3ea-5813b02cb27b",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004769931
+          }
+        },
+        {
+          "id": "25b8ee91-ec5d-4d06-9cef-7903eeed6c76",
+          "at": 1797004770053,
+          "parentId": "930a7cac-dc41-4ce5-b113-2892d076fba7",
+          "role": "user",
+          "kind": "text",
+          "text": "room fixture message 4",
+          "channelMode": "chat",
+          "via": "api"
+        },
+        {
+          "id": "dae89860-f0cb-45fc-ab88-66a3e006e6b5",
+          "at": 1797004770069,
+          "parentId": "25b8ee91-ec5d-4d06-9cef-7903eeed6c76",
+          "role": "bot",
+          "kind": "text",
+          "text": "hello from fake claude",
+          "turnId": "87856c4b-4e39-4a49-b579-b1bf64685ecf",
+          "itemId": "text-47c787cf-69bf-4030-a473-758159b7097b",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004770055
+          },
+          "turnTerminal": true,
+          "turnCompletedAt": 1797004770078,
+          "turnSucceeded": true
+        },
+        {
+          "id": "031751e8-10e3-4de4-83c1-c9555aa31eae",
+          "at": 1797004770069,
+          "parentId": "dae89860-f0cb-45fc-ab88-66a3e006e6b5",
+          "role": "bot",
+          "kind": "activity",
+          "tool": {
+            "name": "Bash",
+            "spoken": "running a command",
+            "step": {
+              "activity": "command",
+              "target": "echo hi"
+            },
+            "summary": "echo hi",
+            "input": "{\n  \"command\": \"echo hi\"\n}",
+            "itemId": "tu-51425-5",
+            "ok": true,
+            "output": "[\n  {\n    \"type\": \"text\",\n    \"text\": \"hi\"\n  }\n]"
+          },
+          "turnId": "87856c4b-4e39-4a49-b579-b1bf64685ecf",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004770055
+          }
+        },
+        {
+          "id": "e7faac37-1787-4e65-b623-fb61d865a125",
+          "at": 1797004770078,
+          "parentId": "031751e8-10e3-4de4-83c1-c9555aa31eae",
+          "role": "bot",
+          "kind": "digest",
+          "text": "[digest] · tools: Bash ×1 (from tool previews) · reply: hello from fake claude",
+          "digest": {
+            "turnId": "87856c4b-4e39-4a49-b579-b1bf64685ecf",
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "threadId": "a6cc576a-835e-4277-ae36-f85a15f69f1a",
+            "at": 1797004770078,
+            "durationMs": 11,
+            "tools": [
+              {
+                "name": "Bash",
+                "count": 1,
+                "failed": 0,
+                "sample": "echo hi"
+              }
+            ],
+            "toolCalls": 1,
+            "memory": [],
+            "reply": "hello from fake claude",
+            "usage": {
+              "input": 12,
+              "output": 5,
+              "costUsd": 0.01
+            },
+            "hookCoverage": "preview"
+          },
+          "turnId": "87856c4b-4e39-4a49-b579-b1bf64685ecf",
+          "from": {
+            "botId": "99be9ca2-fb06-476d-9307-6adab57e1bba",
+            "name": "Pesto",
+            "color": "yellow",
+            "since": 1797004770055
+          }
+        }
+      ],
+      "activeLeafId": "e7faac37-1787-4e65-b623-fb61d865a125"
+    }
+  ],
+  "computerControl": {
+    "99be9ca2-fb06-476d-9307-6adab57e1bba": {
+      "held": false,
+      "helpReason": null
+    },
+    "1129c7e9-ff33-402e-838d-5f15c975e44e": {
+      "held": false,
+      "helpReason": null
+    }
+  },
+  "together": {
+    "newBot": true
+  }
+}

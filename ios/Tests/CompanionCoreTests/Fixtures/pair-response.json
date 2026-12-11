@@ -1,0 +1,35 @@
+{
+  "device": {
+    "id": "21278ea0-8add-4ded-b237-a61a01753dff",
+    "name": "Ada's iPhone",
+    "createdAt": 1797004769027,
+    "lastSeenAt": 1797004769027,
+    "cloudDesktopAccess": false,
+    "browserControlAccess": false,
+    "routes": "any"
+  },
+  "token": "omb_REDACTED",
+  "serverName": "Ada Lovelace's computer",
+  "hosts": [
+    "172.16.20.129",
+    "192.168.2.1",
+    "openmausbot-b8d9627e.local"
+  ],
+  "endpoints": [
+    {
+      "url": "http://172.16.20.129:22001",
+      "kind": "lan",
+      "priority": 200
+    },
+    {
+      "url": "http://192.168.2.1:22001",
+      "kind": "lan",
+      "priority": 201
+    },
+    {
+      "url": "http://openmausbot-b8d9627e.local:22001",
+      "kind": "bonjour",
+      "priority": 300
+    }
+  ]
+}
