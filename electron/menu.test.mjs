@@ -164,6 +164,12 @@ describe("buildApplicationMenu", () => {
     expect(onCloud.find((entry) => entry.id === "back-to-my-cloud").enabled).toBe(false);
   });
 
+  it("has no Server menu when OMB_SERVER_URL pins the one server", () => {
+    const pinned = { id: "pinned", name: "omb.example.test", origin: "https://omb.example.test" };
+    expect(build("darwin", { environments: [pinned], activeId: "pinned", pinned: true }).find((entry) => entry.label === "Server")).toBeUndefined();
+    expect(build("darwin", { environments: [pinned], activeId: "pinned" }).find((entry) => entry.label === "Server")).toBeDefined();
+  });
+
   it("speaks Brazilian Portuguese: Servidor, Configurações… and This computer as the app names it", () => {
     const { t } = nativeText.createNativeText({ saved: "pt-br" });
     const pt = JSON.parse(readFileSync(new URL("../src/locales/pt-br.json", import.meta.url), "utf8"));

@@ -130,6 +130,17 @@ computer and the desktop viewer. Reads that list computers still answer, with
 none. The built-in browser is not a computer and stays available. The Cloud Run
 image sets it (`deploy/cloudrun`).
 
+`OMB_DIRECT_ONLY=1` belongs to the **desktop app's** environment. The desktop
+then reaches servers only at their own address and starts no MausBot Cloud
+sign-in, MausBot Relay, phone companion or cloudflared tunnel.
+
+`OMB_SERVER_URL=https://…` (desktop app) makes that server the only one the app
+opens: the start screen and the Server menu are gone, and the saved server list
+on disk is left as it was. On a server with Google sign-in, **Continue with
+Google** in the desktop app opens the person's default browser; they sign in
+there and allow the desktop app where the browser shows the same code, and the
+app is signed in.
+
 ## Fields that are not stored switches
 
 `features.savedStepsHere` in a server response reports whether that host can run
