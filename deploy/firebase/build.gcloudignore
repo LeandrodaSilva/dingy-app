@@ -13,15 +13,11 @@ tmp
 **/.env
 **/.env.*
 *.log
-apps/docs/**
-!apps/docs/package.json
-cloudflare/**
-!cloudflare/control-plane/package.json
 ios
 android
 relay
-docs/**
-!docs/*.md
+docs/*/
+docs/*.png
 evals
 third_party
 integrations
