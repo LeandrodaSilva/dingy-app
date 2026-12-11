@@ -13009,5 +13009,8 @@
   "app.liveHeld.tooManyFiles": "这个页面已停止更新：它的文件夹文件太多。",
   "app.liveHeld.noIndex": "这个页面已停止更新：它的文件夹没有 index.html。",
   "app.liveHeld.missing": "这个页面已停止更新：它的文件夹已被移动或删除。",
-  "app.liveHeld.told": "已请 {bot} 修复。"
+  "app.liveHeld.told": "已请 {bot} 修复。",
+  "pair.useGoogle": "使用 Google 登录",
+  "pair.intro.google": "请使用此服务器允许的 Google 账号登录。",
+  "pair.googleFailed": "Google 登录未完成：{error}"
 }

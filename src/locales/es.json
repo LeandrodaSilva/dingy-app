@@ -7520,5 +7520,8 @@
   "app.liveHeld.tooManyFiles": "Esta página dejó de actualizarse: su carpeta tiene demasiados archivos.",
   "app.liveHeld.noIndex": "Esta página dejó de actualizarse: su carpeta no tiene index.html.",
   "app.liveHeld.missing": "Esta página dejó de actualizarse: su carpeta se movió o se eliminó.",
-  "app.liveHeld.told": "Se le pidió a {bot} que lo arregle."
+  "app.liveHeld.told": "Se le pidió a {bot} que lo arregle.",
+  "pair.useGoogle": "Iniciar sesión con Google",
+  "pair.intro.google": "Inicia sesión con la cuenta de Google que permite este servidor.",
+  "pair.googleFailed": "No se completó el inicio de sesión con Google: {error}"
 }

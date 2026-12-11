@@ -13929,5 +13929,8 @@
   "routines.model.control": "Routine model",
   "routines.model.permissions": "New conversations for this routine use this model, which must support the bot’s existing permissions. Continuing a conversation keeps its model.",
   "routines.model.follows": "New conversations follow the bot’s default, including future changes. Continuing a conversation keeps its model.",
-  "routines.model.cloudUnavailable": "This model is not available on the selected cloud desktop. Choose another model or run on this computer."
+  "routines.model.cloudUnavailable": "This model is not available on the selected cloud desktop. Choose another model or run on this computer.",
+  "pair.useGoogle": "Sign in with Google",
+  "pair.intro.google": "Sign in with the Google account this server allows.",
+  "pair.googleFailed": "Google sign-in did not finish: {error}"
 }

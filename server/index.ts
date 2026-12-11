@@ -82,7 +82,7 @@ import { applyHoldDirective, classifyHoldDirective, heldMemberLine, rememberHeld
 import { refusalBody, refusalText, USER_ERROR, userError, userErrorFields, userErrorThrown } from "./user-errors.ts";
 import { chatNotice, failedNoticeTool, noticeTool, runtimeNoticeTool } from "./chat-notices.ts";
 import type { ServerErrorBody } from "../shared/server-text.ts";
-import { EMAIL_APP_VERIFY_PATH, EMAIL_START_PATH, EMAIL_VERIFY_PATH, emailSignInRoute } from "./routes/email-sign-in.ts"; import { createMemberCodeRoutes } from "./routes/member-code.ts"; import { pairExtensionRoute } from "./routes/pair-extension.ts";
+import { EMAIL_APP_VERIFY_PATH, EMAIL_START_PATH, EMAIL_VERIFY_PATH, emailSignInRoute } from "./routes/email-sign-in.ts"; import { GOOGLE_SIGN_IN_PATH, googleSignInRoute } from "./routes/google-sign-in.ts"; import { createGoogleSignIn } from "./google-sign-in.ts"; import { createMemberCodeRoutes } from "./routes/member-code.ts"; import { pairExtensionRoute } from "./routes/pair-extension.ts";
 import { createPersonStop } from "./host/person-stop.ts";
 import { createTurnOrder } from "./host/turn-order.ts";
 import { createQueuedNotes, createWaitWords } from "./host/wait-words.ts";
@@ -791,9 +791,9 @@ bindDecisionRetention(() => decisionRetentionDays(cfg.decisions?.retentionDays))
 bindSafetyFloor(() => cfg); bindPrivacy(() => cfg); { const carried = carriedOptOut(cfg.privacy, process.env); if (carried) { try { saveConfig(carried); cfg.privacy = carried.privacy; } catch (error) { console.warn(`privacy: could not keep the desktop's usage-data opt-out: ${error instanceof Error ? error.message : String(error)}`); } } } const dailyCheckin = checkinSilenced(process.env, { desktopManaged: DESKTOP_MANAGED, source: serverInstall() === "source" }) ? null : createDailyCheckin({ dataDir: DATA_DIR, enabled: () => currentPrivacy().dailyCheckin, version: serverVersion(), kind: CLOUD_TEAM ? "team-cloud" : CLOUD_HOME ? "my-cloud" : HOSTED_WORKSPACE ? "hosted" : serverInstall() === "docker" ? "docker" : "self-hosted" });
 const decider = createDecider({ config: () => cfg, dataDir: DATA_DIR }); const extractor = createExtractor({ config: () => cfg, timeZone: () => proactive.brief.timeZone() });
 const customDomainVerifier = createCustomDomainVerifier({ environmentId: ENVIRONMENT_ID });
-const emailSignIn = createEmailSignIn({
-  allow: signInAllowList,
-});
+const googleSignIn = createGoogleSignIn({ allow: signInAllowList });
+const emailCodes = createEmailSignIn({ allow: signInAllowList });
+const emailSignIn = googleSignIn.config() ? { ...emailCodes, enabled: () => false } : emailCodes;
 function savedCustomDomain(): string | null {
   if (DESKTOP_MANAGED || !cfg.customDomain) return null;
   try { return normalizeCustomDomain(cfg.customDomain); }
@@ -12435,7 +12435,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     }
     // Hosted workspaces have one sign-in authority: a missing optional layer must never reactivate email/QR credential minting.
     if (HOSTED_WORKSPACE) {
-      if (method === "POST" && ["/api/auth/pair", "/api/pair", "/api/auth/pairing", EMAIL_START_PATH, EMAIL_VERIFY_PATH, EMAIL_APP_VERIFY_PATH].includes(path)) {
+      if (method === "POST" && ["/api/auth/pair", "/api/pair", "/api/auth/pairing", EMAIL_START_PATH, EMAIL_VERIFY_PATH, EMAIL_APP_VERIFY_PATH, GOOGLE_SIGN_IN_PATH].includes(path)) {
         return json(res, 403, { error: "Sign in through the workspace portal.", code: "hosted_portal_only" });
       }
       if (workspaceAccess) {
@@ -12473,6 +12473,8 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     }
     if (await emailSignInRoute({ cloudHome: Boolean(CLOUD_HOME), emailSignIn, sessions, cookieName: SESSION_COOKIE, target: (r) => signInMailTarget(publicUrl(), requestOrigin(r)), extensionOrigins: () => EXTENSION_ORIGINS,
       environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...TEAM_LABEL, desktopManaged: DESKTOP_MANAGED, emailSignIn: true, sharedComputers: lendingEnabled() }) }, req, res, path, method)) return;
+    if (!CLOUD_HOME && !DESKTOP_MANAGED && await googleSignInRoute({ googleSignIn, sessions, cookieName: SESSION_COOKIE,
+      environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...TEAM_LABEL, desktopManaged: DESKTOP_MANAGED, sharedComputers: lendingEnabled() }) }, req, res, path, method)) return;
     if ((await networkConnectorRoutes.before({ req, res, path, method })) || (cloudSigned && await cloudSigned({ req, res, url, path, method })) || chatApps.serveFile(req, res, path, method) || localApps.serveFile(req, res, path, method) || publishedPages.serveFile(req, res, path, method) || await cliLogin.open(req, res, path, method) || await extensionLogin.before(req, res, path, method)) return;
     if (method === "POST" && path === "/api/auth/pair") {
       // JSON only: a cross-site HTML form cannot send this content type without a preflight, so no unused code is planted as a session.

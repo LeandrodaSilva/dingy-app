@@ -1,0 +1,57 @@
+# The server and Caddy on the Compute Engine VM that deploy.sh creates in your Firebase project. The VM's startup
+# script (startup.sh) writes this file, the Caddyfile and .env to /opt/openmausbot and runs `docker compose up -d`.
+services:
+  omb:
+    image: ${OMB_IMAGE}
+    restart: unless-stopped
+    init: true
+    shm_size: 512m
+    volumes:
+      - data:/data
+      - edge:/run/openmausbot
+    environment:
+      OMB_PORT: "8799"
+      OMB_WEBHOOK_PORT: "8800"
+      OMB_TUNNEL_SOCKET: /run/openmausbot/http.sock
+      OMB_WEBHOOK_SOCKET: /run/openmausbot/hooks.sock
+      OMB_PUBLIC_URL: https://${DOMAIN}
+      OMB_WEBHOOK_PUBLIC_URL: https://${DOMAIN}
+      OMB_SERVER_NAME: ${OMB_SERVER_NAME:-${DOMAIN}}
+      # Google sign-in through Firebase Auth (server/google-sign-in.ts). Only OMB_SIGNIN_EMAILS may sign in.
+      OMB_FIREBASE_PROJECT_ID: ${OMB_FIREBASE_PROJECT_ID}
+      OMB_FIREBASE_API_KEY: ${OMB_FIREBASE_API_KEY}
+      OMB_FIREBASE_AUTH_DOMAIN: ${OMB_FIREBASE_AUTH_DOMAIN:-}
+      OMB_SIGNIN_EMAILS: ${OMB_SIGNIN_EMAILS}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8799/api/health | grep -q openmausbot"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      omb:
+        condition: service_started
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge:/run/openmausbot
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  edge:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: mode=1777,size=1m
+  caddy_data:
+  caddy_config:

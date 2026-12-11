@@ -13028,5 +13028,8 @@
   "app.liveHeld.tooManyFiles": "หน้านี้หยุดอัปเดตแล้ว เพราะโฟลเดอร์มีไฟล์มากเกินไป",
   "app.liveHeld.noIndex": "หน้านี้หยุดอัปเดตแล้ว เพราะโฟลเดอร์ไม่มี index.html",
   "app.liveHeld.missing": "หน้านี้หยุดอัปเดตแล้ว เพราะโฟลเดอร์ถูกย้ายหรือลบ",
-  "app.liveHeld.told": "ขอให้ {bot} แก้ไขแล้ว"
+  "app.liveHeld.told": "ขอให้ {bot} แก้ไขแล้ว",
+  "pair.useGoogle": "ลงชื่อเข้าใช้ด้วย Google",
+  "pair.intro.google": "ลงชื่อเข้าใช้ด้วยบัญชี Google ที่เซิร์ฟเวอร์นี้อนุญาต",
+  "pair.googleFailed": "การลงชื่อเข้าใช้ด้วย Google ไม่สำเร็จ: {error}"
 }

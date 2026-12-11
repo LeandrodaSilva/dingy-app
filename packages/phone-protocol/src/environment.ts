@@ -64,6 +64,8 @@ export interface EnvironmentDescriptor {
     install?: ServerInstall;
     /** Whether /pair offers "sign in with your email" (an allow-list is set). */
     emailSignIn?: boolean;
+    /** The Firebase web app whose Google sign-in /pair offers (POST /api/auth/google with its ID token). */
+    googleSignIn?: { apiKey: string; authDomain: string; projectId: string };
     /** GET /api/threads/:id/job answers, long-polled (the headless CLI needs it). */
     jobs: true;
     /** What MausBot, the Chrome extension, may do here. Absent where it may do nothing. */

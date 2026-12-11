@@ -7011,5 +7011,8 @@
   "app.liveHeld.tooManyFiles": "Bu sayfa artık güncellenmiyor: klasöründe çok fazla dosya var.",
   "app.liveHeld.noIndex": "Bu sayfa artık güncellenmiyor: klasöründe index.html yok.",
   "app.liveHeld.missing": "Bu sayfa artık güncellenmiyor: klasörü taşındı veya silindi.",
-  "app.liveHeld.told": "{bot} botundan bunu düzeltmesi istendi."
+  "app.liveHeld.told": "{bot} botundan bunu düzeltmesi istendi.",
+  "pair.useGoogle": "Google ile oturum aç",
+  "pair.intro.google": "Bu sunucunun izin verdiği Google hesabıyla oturum aç.",
+  "pair.googleFailed": "Google ile oturum açma tamamlanmadı: {error}"
 }

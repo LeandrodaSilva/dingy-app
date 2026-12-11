@@ -13670,5 +13670,8 @@
   "app.liveHeld.tooManyFiles": "Questa pagina non si aggiorna più: la sua cartella contiene troppi file.",
   "app.liveHeld.noIndex": "Questa pagina non si aggiorna più: la sua cartella non ha un index.html.",
   "app.liveHeld.missing": "Questa pagina non si aggiorna più: la sua cartella è stata spostata o eliminata.",
-  "app.liveHeld.told": "È stato chiesto a {bot} di sistemarla."
+  "app.liveHeld.told": "È stato chiesto a {bot} di sistemarla.",
+  "pair.useGoogle": "Accedi con Google",
+  "pair.intro.google": "Accedi con l’account Google consentito da questo server.",
+  "pair.googleFailed": "L’accesso con Google non è stato completato: {error}"
 }

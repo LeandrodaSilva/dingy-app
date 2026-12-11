@@ -1,0 +1,22 @@
+# Builds the server image (Dockerfile target `server`) with the Claude Code and Codex CLIs, and pushes it to Artifact
+# Registry. deploy.sh passes _IMAGE.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - build
+      - --target=server
+      - --build-arg=ENGINES=${_ENGINES}
+      - --tag=${_IMAGE}:latest
+      - --tag=${_IMAGE}:${BUILD_ID}
+      - .
+images:
+  - ${_IMAGE}:latest
+  - ${_IMAGE}:${BUILD_ID}
+substitutions:
+  _ENGINES: "@anthropic-ai/claude-code @openai/codex"
+options:
+  # The web app's build needs about 6 GB of heap.
+  machineType: E2_HIGHCPU_8
+  dynamicSubstitutions: true
+timeout: 3600s

@@ -13803,5 +13803,8 @@
   "app.liveHeld.tooManyFiles": "Halaman ini berhenti diperbarui: foldernya berisi terlalu banyak file.",
   "app.liveHeld.noIndex": "Halaman ini berhenti diperbarui: foldernya tidak punya index.html.",
   "app.liveHeld.missing": "Halaman ini berhenti diperbarui: foldernya dipindahkan atau dihapus.",
-  "app.liveHeld.told": "{bot} sudah diminta memperbaikinya."
+  "app.liveHeld.told": "{bot} sudah diminta memperbaikinya.",
+  "pair.useGoogle": "Masuk dengan Google",
+  "pair.intro.google": "Masuk dengan akun Google yang diizinkan server ini.",
+  "pair.googleFailed": "Masuk dengan Google tidak selesai: {error}"
 }

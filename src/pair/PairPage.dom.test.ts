@@ -9,6 +9,7 @@ import { setLocale } from "@/lib/i18n";
 
 vi.mock("../lib/session", async original => ({ ...await original<typeof import("../lib/session")>(), readSessionState: vi.fn().mockResolvedValue({ kind: "unauthenticated", error: "" }) }));
 vi.mock("../components/DesktopWorkspaceSwitcher", () => ({ DesktopWorkspaceSwitcher: () => null }));
+vi.mock("./google-popup", () => ({ googleIdToken: vi.fn().mockResolvedValue("id-token-from-google") }));
 const { PairPage } = await import("./PairPage");
 
 let host: HTMLDivElement;
@@ -35,4 +36,22 @@ it("the pairing page of a saved server, in the app, goes back to This computer o
   expect(back?.textContent).toBe("Back to This computer");
   back!.click();
   expect(thisComputer).toHaveBeenCalledOnce();
+});
+
+it("a server with Google sign-in offers only Google, and hands Google's token to the server", async () => {
+  const google = { apiKey: "AIza-test", authDomain: "p.firebaseapp.com", projectId: "p" };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith("/.well-known/openmausbot/environment")) {
+      return { ok: true, json: async () => ({ environmentId: "e", label: "maus", platform: "linux", version: "1", capabilities: { remoteSessions: true, selfUpdate: "operator", googleSignIn: google } }) };
+    }
+    return { ok: false, status: 403, json: async () => ({ error: "this Google account is not allowed on this server" }) };
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  flushSync(() => root.render(createElement(PairPage, { initialCode: null })));
+  await vi.waitFor(() => expect(host.querySelector("[data-google-sign-in] button")).not.toBeNull());
+  expect(host.querySelector("#pair-code")).toBeNull();
+  host.querySelector<HTMLButtonElement>("[data-google-sign-in] button")!.click();
+  await vi.waitFor(() => expect(host.textContent).toContain("this Google account is not allowed on this server"));
+  const [, init] = fetchMock.mock.calls.find(([url]) => url.endsWith("/api/auth/google")) as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toMatchObject({ idToken: "id-token-from-google" });
 });

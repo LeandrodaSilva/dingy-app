@@ -5398,5 +5398,8 @@
   "app.liveHeld.tooManyFiles": "Diese Seite wird nicht mehr aktualisiert: Ihr Ordner enthält zu viele Dateien.",
   "app.liveHeld.noIndex": "Diese Seite wird nicht mehr aktualisiert: Ihr Ordner hat keine index.html.",
   "app.liveHeld.missing": "Diese Seite wird nicht mehr aktualisiert: Ihr Ordner wurde verschoben oder gelöscht.",
-  "app.liveHeld.told": "{bot} wurde gebeten, das zu beheben."
+  "app.liveHeld.told": "{bot} wurde gebeten, das zu beheben.",
+  "pair.useGoogle": "Mit Google anmelden",
+  "pair.intro.google": "Melde dich mit dem Google-Konto an, das dieser Server zulässt.",
+  "pair.googleFailed": "Die Google-Anmeldung wurde nicht abgeschlossen: {error}"
 }

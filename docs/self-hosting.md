@@ -1321,6 +1321,28 @@ restart ends the open ones), and at most one every 30 seconds per address.
 The allow-list, the lockout and the sessions work as above. Keep the URL in
 the service's environment file, never on a command line.
 
+### Sign in with Google (Firebase)
+
+To sign in with a Google account instead of an emailed code, point the server
+at a Firebase project whose Authentication has the Google provider on:
+
+```sh
+OMB_FIREBASE_PROJECT_ID="my-project"
+OMB_FIREBASE_API_KEY="AIza..."                    # the project's web app config
+OMB_FIREBASE_AUTH_DOMAIN="my-project.firebaseapp.com"   # optional, this is the default
+OMB_SIGNIN_EMAILS="me@gmail.com"
+```
+
+`/pair` then offers **Sign in with Google**. The browser opens Google's popup
+through Firebase and hands the resulting ID token to `POST /api/auth/google`;
+the server checks Google's signature, the project, the expiry, that the
+provider is `google.com` and the email verified, and that the email is on the
+same allow-list as above, then issues its own session cookie. Firebase keeps
+nothing in the browser. While Google sign-in is set up, emailed codes are off.
+Add the server's host to Authentication → Settings → Authorized domains.
+[`deploy/firebase`](../deploy/firebase/README.md) sets all of this up on a
+Compute Engine VM in the Firebase project.
+
 ### Inviting people
 
 **Settings → People** lists who may sign in, their role, when they were last
