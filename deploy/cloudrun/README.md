@@ -10,7 +10,7 @@ desligados (`OMB_DISABLE_COMPUTERS=1` na imagem).
   ou o agendador) e desliga ~15 min depois do último uso. Com a CPU sempre ligada enquanto a instância
   existe, turnos e rotinas continuam rodando entre as requisições.
 - **Dados**: o disco do Cloud Run some quando ele desliga. `entrypoint.sh` restaura `/data` do bucket
-  `gs://<projeto>-omb-state` (montado em `/mnt/state`) na partida e salva de volta a cada 30 s e no
+  `gs://<projeto>-omb-state-<região>` (montado em `/mnt/state`) na partida e salva de volta a cada 30 s e no
   `SIGTERM`. Os SQLite são copiados com o backup online do SQLite, nunca abertos no bucket. Um
   desligamento abrupto pode perder até 30 s.
 - **Rotinas**: o Cloud Scheduler chama `/api/health` a cada 30 min (`OMB_WAKE_SCHEDULE`) para acordar
