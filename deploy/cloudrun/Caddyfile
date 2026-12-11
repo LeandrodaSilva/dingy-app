@@ -5,7 +5,12 @@
 	auto_https off
 	persist_config off
 	servers {
-		trusted_proxies static private_ranges
+		# Security: the client's address feeds the server's per-address sign-in lockout. Cloud Run's front end reaches
+		# the container from 169.254.0.0/16 and names the client in X-Forwarded-For; Google's load balancers are
+		# 35.191.0.0/16 and 130.211.0.0/22. Read from the right, the first address none of these is the client, so one
+		# a client writes itself is never taken, and one visitor's failures never lock out everyone.
+		trusted_proxies static 169.254.0.0/16 35.191.0.0/16 130.211.0.0/22 private_ranges
+		trusted_proxies_strict
 		client_ip_headers X-Forwarded-For
 	}
 }
@@ -16,6 +21,7 @@
 	# Webhook ingress has its own per-hook secrets.
 	handle /hooks/* {
 		reverse_proxy unix//run/openmausbot/hooks.sock {
+			header_up X-Forwarded-For {client_ip}
 			lb_try_duration 60s
 			lb_try_interval 100ms
 		}
@@ -27,6 +33,7 @@
 			lb_try_duration 60s
 			lb_try_interval 100ms
 			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {client_ip}
 			flush_interval -1
 			header_up -Accept-Encoding
 		}
