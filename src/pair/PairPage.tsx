@@ -4,6 +4,7 @@ import { productName } from "../lib/brand";
 
 import {
   defaultDeviceLabel,
+  googleSignIn,
   isConnected,
   newAttemptId,
   pairWithCode,
@@ -126,6 +127,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
   const [email, setEmail] = useState(initialEmail ?? "");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
+  const [codeChosen, setCodeChosen] = useState(false);
   const [opening, setOpening] = useState(() => pairsAutomatically(initialCode));
   const [joined, setJoined] = useState<{ to: string; name: string } | null>(null);
   const described = useRef<Promise<EnvironmentDescriptor | null> | null>(null);
@@ -168,6 +170,8 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
 
   const connected = isConnected(session);
   const emailOffered = environment?.capabilities.emailSignIn === true;
+  const google = environment?.capabilities.googleSignIn;
+  const googleMode = Boolean(google) && mode === "code" && !initialCode && !codeChosen;
   const cloudHome = environment?.capabilities.cloudHome === true;
   const hint = noCodeHint(environment);
   const problem = codeProblem(code);
@@ -204,6 +208,19 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
     setSent(true);
   }
 
+  async function signInWithGoogle() {
+    if (!google) return;
+    setBusy(true);
+    setError(null);
+    const result = await googleSignIn(google, label);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    location.replace(pairedDestination(location.search));
+  }
+
   function switchMode(next: "email" | "code") {
     setMode(next);
     setError(null);
@@ -223,10 +240,10 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
         ) : opening ? (
           <p role="status" className="text-[20px] font-semibold">{cloudHome ? t("pair.openingCloud") : t("pair.connectingTo", { name: environment?.label ?? t("pair.thisOpenMausBot") })}</p>
         ) : <>
-        <h1 className="text-[20px] font-semibold">{pairTitle(environment, mode)}</h1>
+        <h1 className="text-[20px] font-semibold">{pairTitle(environment, googleMode ? "email" : mode)}</h1>
         <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
           {environment && !cloudHome ? `${t("pair.version", { version: environment.version, platform: environment.platform })} ` : ""}
-          {pairIntro({ mode, sent, email, cloudHome })}
+          {googleMode ? t("pair.intro.google") : pairIntro({ mode, sent, email, cloudHome })}
         </p>
         {reasonWorthShowing(reason, reasonKey) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason, reasonKey)}</p> : null}
         {error && cloudHome && initialCode ? <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.expired", { app: productName(), open: t("cloudHome.connect"), section: t("settings.section.cloudAccount") })}</p> : null}
@@ -242,7 +259,17 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
               {t("pair.openApp")}
             </a>
           </p>
-        ) : mode === "email" ? (
+        ) : googleMode && google ? (
+          <div data-google-sign-in>
+            {error ? <p className="mt-3 text-[13px] text-danger">{error}</p> : null}
+            <button type="button" onClick={() => void signInWithGoogle()} disabled={busy} className={button}>
+              {t(busy ? "pair.signingIn" : "pair.google")}
+            </button>
+            <button type="button" onClick={() => { setCodeChosen(true); setError(null); }} className="mt-3 w-full text-[13px] text-ink-secondary underline">
+              {t("pair.useCode")}
+            </button>
+          </div>
+                ) : mode === "email" ? (
           <form onSubmit={submitEmail}>
             <label className={fieldLabel} htmlFor="signin-email">
               {t("cloudBuy.signIn.email")}

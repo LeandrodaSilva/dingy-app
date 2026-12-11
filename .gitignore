@@ -40,6 +40,7 @@ connector/rust/target/
 
 # per-tenant deploy settings (see deploy/.env.example)
 deploy/.env
+deploy/cloudrun/.env
 # update.sh's journal, log and the settings it keeps for a rollback
 deploy/.update/
 deploy/podman/.env

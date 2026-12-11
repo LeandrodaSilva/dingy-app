@@ -9,7 +9,7 @@ export interface EnvironmentDescriptor {
   label: string;
   platform: string;
   version: string;
-  capabilities: { remoteSessions: true; selfUpdate: "desktop-managed" | "operator"; emailSignIn?: boolean; sharedComputers?: true; cloudHome?: true; cloudTeam?: true };
+  capabilities: { remoteSessions: true; selfUpdate: "desktop-managed" | "operator"; emailSignIn?: boolean; googleSignIn?: { apiKey: string; authDomain: string; projectId: string }; sharedComputers?: true; cloudHome?: true; cloudTeam?: true };
 }
 
 /** A Team Cloud's session: the team and this person's role in it (owner, admin or member). */
@@ -233,6 +233,22 @@ export function startEmailSignIn(email: string, fetchImpl: typeof serverFetch = 
 
 export function verifyEmailSignIn(input: { email: string; code: string; label: string }, fetchImpl: typeof serverFetch = serverFetch): Promise<{ ok: true } | { ok: false; error: string }> {
   return postAuth("/api/auth/email/verify", { email: input.email, code: input.code, label: input.label }, fetchImpl);
+}
+
+/** Signs in with Google through the server's Firebase web app, then trades the ID token for this server's session. */
+export async function googleSignIn(config: { apiKey: string; authDomain: string; projectId: string }, label: string, fetchImpl: typeof serverFetch = serverFetch): Promise<{ ok: true } | { ok: false; error: string }> {
+  const [{ initializeApp, getApps }, { getAuth, GoogleAuthProvider, signInWithPopup, signOut }] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
+  const app = getApps()[0] ?? initializeApp(config);
+  const auth = getAuth(app);
+  let idToken: string;
+  try {
+    idToken = await (await signInWithPopup(auth, new GoogleAuthProvider())).user.getIdToken();
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+  // The server keeps its own session; Firebase's copy is not needed after the exchange.
+  void signOut(auth).catch(() => undefined);
+  return postAuth("/api/auth/google", { idToken, label }, fetchImpl);
 }
 
 const QUIET_PAIR_AUTH_ERRORS = new Set([

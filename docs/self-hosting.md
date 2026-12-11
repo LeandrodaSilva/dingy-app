@@ -1263,6 +1263,27 @@ have Full access. Files the server's user owns (`config.json`, the engine's
 environment) are also still readable from a bot's shell; that needs a
 second user for engines, a separate change.
 
+## Sign in with Google
+
+With a Firebase project, `/pair` offers **Continue with Google** instead of
+emailed codes. Set the Firebase web app's public configuration and the same
+allow-list:
+
+```sh
+OMB_FIREBASE_API_KEY=AIza…            # Project settings → Your apps → Web app
+OMB_FIREBASE_PROJECT_ID=my-project
+OMB_FIREBASE_AUTH_DOMAIN=…            # optional, default <project>.firebaseapp.com
+OMB_SIGNIN_EMAILS="you@gmail.com"
+```
+
+The browser signs in with Firebase and sends its ID token; the server checks
+Google's signature, the project, that the address is verified and that it is a
+Google account, then the allow-list, and issues its own session cookie. While
+Google sign-in is set up, emailed codes are off. Enable the Google provider in
+Firebase Authentication and add the server's host to its authorized domains.
+The desktop app pairs with a link made in the browser, as Google refuses
+sign-in inside an embedded window.
+
 ## Sign in with your email
 
 A pairing code is fine for the owner's own devices. For a workspace other

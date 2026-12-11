@@ -1,0 +1,34 @@
+# Edge for the Cloud Run service: Google's front end ends TLS and sends plain HTTP to $PORT. The server listens only on
+# loopback and on two Unix sockets; a request on a socket is always remote to it, so every visitor needs a session.
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:{$PORT:8080} {
+	encode zstd gzip
+
+	# Webhook ingress has its own per-hook secrets.
+	handle /hooks/* {
+		reverse_proxy unix//run/openmausbot/hooks.sock {
+			lb_try_duration 60s
+			lb_try_interval 100ms
+		}
+	}
+
+	handle {
+		# Held while the server starts after a scale-from-zero, instead of a 502.
+		reverse_proxy unix//run/openmausbot/http.sock {
+			lb_try_duration 60s
+			lb_try_interval 100ms
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			header_up -Accept-Encoding
+		}
+	}
+}

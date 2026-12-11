@@ -1,0 +1,13 @@
+# What Cloud Build receives (deploy/cloudrun/deploy.sh): the root .gitignore plus build outputs and media that nested
+# .gitignore files hide from git but gcloud does not read. The Docker build applies .dockerignore itself; it is not
+# included here because gcloud does not re-include a file inside an excluded folder (`!apps/docs/package.json`).
+#!include:.gitignore
+.git
+**/node_modules/
+**/.next/
+**/.build/
+ios/
+docs/screenshots/
+docs/keep-chatting/
+docs/verification/evidence/
+.idea/
