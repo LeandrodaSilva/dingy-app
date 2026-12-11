@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 
 import { cliPrefix } from "./cli-invocation.ts";
 import type { EnvironmentDescriptor, ServerInstall } from "../packages/phone-protocol/src/environment.ts";
+import { googleSignInFromEnv } from "./google-signin.ts";
 import { SERVER_ROOT } from "./proxy-paths.ts";
 import { EXTENSION_PROTOCOL, MIN_EXTENSION_VERSION } from "../shared/mausbot-protocol.ts";
 
@@ -155,6 +156,7 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
       selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
       ...(input.desktopManaged ? {} : { install: serverInstall() }),
       emailSignIn: input.emailSignIn === true,
+      ...(input.cloudHome !== true && googleSignInFromEnv() ? { googleSignIn: googleSignInFromEnv()! } : {}),
       jobs: true,
       // Never advertised where no extension is trusted: OMB_EXTENSION_IDS unset trusts none.
       ...((input.desktopManaged && input.extensionLogin === true) || input.extensionTrusted === true || input.emailApp === true || input.hostedApp === true || input.link === true ? {

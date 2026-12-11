@@ -1,4 +1,5 @@
 // Provider instance registry — port of upstream's ProviderInstanceRegistryLive behavior, minus Effect.
+import { computersDisabled } from "../computers-off.ts";
 import { findCliCandidates } from "../env-path.ts";
 import { installNpmEngine, npmAvailable, serverInstallFor, standaloneLookupPath } from "../engine-install.ts";
 import { installStandaloneEngine, isAppStandaloneCopy, type StandaloneInstalled } from "../engine-standalone.ts";
@@ -265,6 +266,7 @@ export class ProviderRegistry {
         enabled: entry.enabled ?? true,
         config,
       })))))), { entry, config })));
+      if (computersDisabled()) Object.assign(live.adapter.capabilities, { computerMcp: false, localComputerMcp: false });
       this.shareSnapshot(live);
       this.watchTurns(instanceId, live);
       return { instanceId, live: decorate ? decorate(live) : live };

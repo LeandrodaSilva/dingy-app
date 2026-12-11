@@ -122,6 +122,14 @@ shell. For these two switches, exactly `1` or `0` overrides the saved value:
 Other strings do not act as these overrides. Restart the server after changing
 its launch environment.
 
+`OMB_DISABLE_COMPUTERS=1` turns every computer off for a host that cannot run
+them: no engine is offered computer use or a local VM, no bot is given a cloud
+computer, lent computers are off, and the server refuses (`404`,
+`code: "computers_off"`) every request that starts, changes or controls a
+computer and the desktop viewer. Reads that list computers still answer, with
+none. The built-in browser is not a computer and stays available. The Cloud Run
+image sets it (`deploy/cloudrun`).
+
 ## Fields that are not stored switches
 
 `features.savedStepsHere` in a server response reports whether that host can run

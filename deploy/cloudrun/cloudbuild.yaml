@@ -1,0 +1,16 @@
+# Built by deploy.sh: the server image, then the Cloud Run image on top of it. The Dockerfiles need BuildKit
+# ($BUILDPLATFORM, COPY --chmod), which Cloud Build's docker step leaves off by default.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "--target", "server", "--build-arg", "ENGINES=${_ENGINES}", "-t", "omb-server", "."]
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "-f", "deploy/cloudrun/Dockerfile", "--build-arg", "BASE=omb-server", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _ENGINES: "@anthropic-ai/claude-code @openai/codex"
+  _IMAGE: ""
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 3600s

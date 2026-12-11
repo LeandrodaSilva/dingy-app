@@ -1,0 +1,38 @@
+# Deploys the server to Cloud Run (deploy/cloudrun) on every push to main, and by hand from any branch.
+# Authenticates through Workload Identity Federation: no key is stored. The pool's provider only accepts this
+# repository, and the service account it impersonates is github-deploy in GCP_PROJECT.
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never two deploys at once: two revisions saving to the same state bucket overwrite each other. A newer push waits
+# for the running deploy instead of cancelling it halfway.
+concurrency:
+  group: deploy-cloudrun
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy
+        env:
+          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          OMB_SIGNIN_EMAILS: ${{ secrets.OMB_SIGNIN_EMAILS }}
+          OMB_FIREBASE_API_KEY: ${{ secrets.OMB_FIREBASE_API_KEY }}
+        run: sh deploy/cloudrun/deploy.sh
