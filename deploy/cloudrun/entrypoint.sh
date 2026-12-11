@@ -85,6 +85,9 @@ mkdir -p /run/openmausbot
 
 node /app/dist-server/server-launcher.js &
 SERVER=$!
+# Cloud Run sends traffic once $PORT accepts connections: open it only when the server does, since Caddy cannot retry a
+# request whose body it already read.
+while [ ! -S "$OMB_TUNNEL_SOCKET" ] && kill -0 "$SERVER" 2>/dev/null; do sleep 0.2; done
 caddy run --config /app/cloudrun/Caddyfile --adapter caddyfile &
 CADDY=$!
 ( while sleep "$INTERVAL"; do save; done ) &
