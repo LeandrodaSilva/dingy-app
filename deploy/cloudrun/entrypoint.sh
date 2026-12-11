@@ -10,6 +10,9 @@ STATE=${OMB_STATE_DIR:-}
 INTERVAL=${OMB_STATE_INTERVAL:-30}
 # Last uploaded copy of each database, so an unchanged one is not sent again.
 SNAP=${OMB_STATE_SNAPSHOTS:-/tmp/omb-state-snapshots}
+# Only the instance that restored last saves: Cloud Run keeps an old revision's instance alive while its requests
+# drain, and its older /data would otherwise overwrite the bucket.
+OWNER="${K_REVISION:-local}-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
 
 # rsync's 24: a file vanished while it was copied, as the live server's and the browser's files do.
 rsync_ok() { [ "$1" -eq 0 ] || [ "$1" -eq 24 ]; }
@@ -31,7 +34,14 @@ restore() {
   mkdir -p "$STATE/files" "$STATE/db" || exit 1
   restore_from "$STATE/files/" || { echo "state: restore of files failed" >&2; exit 1; }
   restore_from "$STATE/db/" || { echo "state: restore of databases failed" >&2; exit 1; }
-  echo "state: restored from $STATE"
+  echo "$OWNER" > "$STATE/owner" || { echo "state: could not claim the bucket" >&2; exit 1; }
+  echo "state: restored from $STATE as $OWNER"
+}
+
+owns_state() {
+  [ "$(cat "$STATE/owner" 2>/dev/null)" = "$OWNER" ] && return 0
+  echo "state: $(cat "$STATE/owner" 2>/dev/null) owns the bucket now; $OWNER no longer saves" >&2
+  return 1
 }
 
 # OpenMausBot's own databases: copied with SQLite's backup. The browser profiles' databases are Chrome's, held open by
@@ -43,6 +53,7 @@ app_databases() {
 
 save() {
   [ -n "$STATE" ] || return 0
+  owns_state || return 0
   # shortcut: Cloud Storage FUSE takes no symlinks, so none is saved; keep them in a list if one ever matters.
   timeout 600 rsync -a --delete --no-specials --no-devices --no-links \
     --exclude='*.lease' --exclude='/.cache/' --exclude='/.npm/' --exclude='/node-compile-cache/' --exclude='/.codex/tmp/' \
