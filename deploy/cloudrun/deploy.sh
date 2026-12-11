@@ -7,9 +7,10 @@ cd "$(dirname "$0")/../.."
 : "${GCP_PROJECT:?set GCP_PROJECT in deploy/cloudrun/.env}"
 : "${OMB_SIGNIN_EMAILS:?set OMB_SIGNIN_EMAILS in deploy/cloudrun/.env}"
 : "${OMB_FIREBASE_API_KEY:?set OMB_FIREBASE_API_KEY in deploy/cloudrun/.env}"
-REGION=${GCP_REGION:-southamerica-east1}
+REGION=${GCP_REGION:-us-central1}
 SERVICE=${OMB_SERVICE:-omb}
-BUCKET=${OMB_STATE_BUCKET:-$GCP_PROJECT-omb-state}
+# In the service's region: Cloud Storage FUSE across regions is slow and its traffic is billed.
+BUCKET=${OMB_STATE_BUCKET:-$GCP_PROJECT-omb-state-$REGION}
 REPO=${OMB_REGISTRY:-omb}
 IMAGE="$REGION-docker.pkg.dev/$GCP_PROJECT/$REPO/omb:$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo -dirty)"
 
@@ -36,7 +37,7 @@ gcloud run deploy "$SERVICE" \
   --image "$IMAGE" --region "$REGION" \
   --execution-environment gen2 \
   --min-instances 0 --max-instances 1 \
-  --cpu 2 --memory 4Gi --no-cpu-throttling \
+  --cpu "${OMB_CPU:-1}" --memory "${OMB_MEMORY:-2Gi}" --no-cpu-throttling \
   --timeout 3600 --session-affinity --concurrency 200 \
   --port 8080 --allow-unauthenticated \
   --add-volume "name=state,type=cloud-storage,bucket=$BUCKET,mount-options=uid=1001;gid=1001;implicit-dirs" \
