@@ -289,6 +289,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   }
   // The driver record the app hands its own server: without it, no server may use this computer.
   if (parentEnv.OMB_TEST_DESKTOP_CUA_CONNECTION) childEnv.OMB_TEST_DESKTOP_CUA_CONNECTION = parentEnv.OMB_TEST_DESKTOP_CUA_CONNECTION;
+  // Firebase's web configuration is public; Google sign-in still needs a person to finish it.
+  for (const key of ["OMB_FIREBASE_API_KEY", "OMB_FIREBASE_PROJECT_ID", "OMB_FIREBASE_AUTH_DOMAIN"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];
   return childEnv;
 }
 

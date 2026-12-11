@@ -10,7 +10,7 @@ import { NoticeCard, PRIMARY_BUTTON } from "./NoticeCard";
 
 /** The oldest waiting request that has not run out, if any. */
 export function cliLoginShown(requests: readonly CliLoginWire[], now: number): CliLoginWire | null {
-  return requests.find((request) => request.expiresAt > now) ?? null;
+  return requests.find((request) => !request.desktop && request.expiresAt > now) ?? null;
 }
 
 /** Above Settings and every dialog: a terminal is waiting on this one click. */

@@ -40,9 +40,9 @@ async function listen(overrides: Partial<CliLoginDeps> = {}) {
     const response = await fetch(`${base}${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as Record<string, any> };
   };
-  const ask = async () => {
+  const ask = async (extra: Record<string, unknown> = {}) => {
     const verifier = randomBytes(32).toString("base64url");
-    const started = await call("POST", "/api/auth/cli-login", { verifierHash: createHash("sha256").update(verifier).digest("base64url") });
+    const started = await call("POST", "/api/auth/cli-login", { verifierHash: createHash("sha256").update(verifier).digest("base64url"), ...extra });
     return { ...started, poll: () => call("POST", `/api/auth/cli-login/${started.body.id}`, { verifier }) };
   };
   return { deps, call, ask, revoked, as: (next: RequestAuth) => { auth = next; }, later: (ms: number) => { now += ms; } };
@@ -77,6 +77,25 @@ describe("the terminal sign-in route", () => {
     failing.later(3 * 60_000);
     expect((await forgotten.poll()).status).toBe(404);
     expect(failing.revoked).toEqual(["s1"]);
+  });
+
+  it("hands the desktop app a one-time pairing credential instead of a session token", async () => {
+    const { ask, call, deps } = await listen();
+    const request = await ask({ deliver: "credential", label: "OpenMausBot desktop" });
+    expect((await call("POST", `/api/auth/cli-login/${request.body.id}/allow`, { code: request.body.code.toLowerCase() })).status).toBe(200);
+    expect(await request.poll()).toEqual({ status: 200, body: { state: "allowed", credential: "omb_pair_credential" } });
+    expect(deps.sessions.exchange).not.toHaveBeenCalled();
+    expect((await request.poll()).status).toBe(404);
+  });
+
+  it("allows a desktop sign-in only with the code its app shows, and refuses it after three wrong codes", async () => {
+    const { ask, call } = await listen();
+    const request = await ask({ deliver: "credential" });
+    expect((await call("POST", `/api/auth/cli-login/${request.body.id}/allow`, {})).body.code).toBe("desktop_code_mismatch");
+    expect((await call("POST", `/api/auth/cli-login/${request.body.id}/allow`, { code: "AAAA-AAAA" })).status).toBe(403);
+    expect((await call("POST", `/api/auth/cli-login/${request.body.id}/allow`, { code: "BBBB-BBBB" })).status).toBe(403);
+    expect((await call("POST", `/api/auth/cli-login/${request.body.id}/allow`, { code: request.body.code })).status).toBe(404);
+    expect(await request.poll()).toMatchObject({ status: 403, body: { state: "denied" } });
   });
 
   it("ends a request nobody answers after ten minutes", async () => {

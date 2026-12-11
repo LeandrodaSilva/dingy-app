@@ -8,6 +8,8 @@ export interface CliLoginWire {
   code: string;
   label: string;
   scopes: Array<"admin" | "client">;
+  /** Asked by the desktop app signing in through the browser, rather than by a terminal. */
+  desktop: boolean;
   /** Asked from this computer rather than over the network. */
   local: boolean;
   source: string;

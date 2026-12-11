@@ -15,6 +15,7 @@ import { loadTheme, startTheme } from "./lib/theme/runtime";
 import { settleInterfaceMode } from "./lib/new-look";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage, TeamLeftPage } from "./pair/PairPage";
+import { DesktopSignInPage, takeDesktopSignInFromLocation } from "./pair/DesktopSignInPage";
 import { TEAM_LEFT_REFUSAL } from "../shared/cloud-hints";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
 import { PageBoundary } from "./components/PageBoundary";
@@ -57,6 +58,8 @@ async function chooseRoot(): Promise<React.ReactNode> {
   await pageLanguage;
   if (location.pathname === "/home" && home) return <HomeScreen bridge={home} manage={window.ogb?.cloudPlan?.manage} />;
   if (location.pathname === "/pair") {
+    const desktop = takeDesktopSignInFromLocation();
+    if (desktop) return <DesktopSignInPage request={desktop} />;
     const signIn = takeBrowserSignInFromLocation();
     if (signIn) {
       const preview = await previewBrowserSignIn(signIn);

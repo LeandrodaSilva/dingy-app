@@ -33,6 +33,17 @@ it("shows the terminal's code and what it would get, and Allow answers that one 
   await act(async () => { root.unmount(); });
 });
 
+it("leaves a desktop app's sign-in to its own page, where the person types the app's code", async () => {
+  const waiting = { id: "req-desktop-0123456789", code: "PD7C-VR8B", label: "OpenMausBot desktop on studio", scopes: ["admin", "client"], desktop: true, local: false, source: "203.0.113.9", createdAt: Date.now(), expiresAt: Date.now() + 600_000 };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ requests: [waiting] }), { status: 200 })));
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => { root.render(createElement(CliLoginPrompt)); });
+  await act(async () => { await Promise.resolve(); });
+  expect(document.querySelector("[data-notice='cli-login']")).toBeNull();
+  await act(async () => { root.unmount(); });
+});
+
 const SRC = join(process.cwd(), "src");
 function* sources(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {

@@ -20,10 +20,14 @@ const MAX_WAITING_PER_SOURCE = 2;
 const POLL = /^\/api\/auth\/cli-login\/([\w-]{16,64})$/;
 const ANSWER = /^\/api\/auth\/cli-login\/([\w-]{16,64})\/(allow|deny)$/;
 
-interface CliLoginRequest extends CliLoginWire {
+interface CliLoginRequest extends Omit<CliLoginWire, "desktop"> {
   verifierHash: Buffer;
   state: "waiting" | "allowed" | "denied" | "failed";
+  /** The desktop app collects a one-time pairing credential and opens the server's pairing page with it. */
+  deliver: "token" | "credential";
   token?: string;
+  credential?: string;
+  codeTries?: number;
   session?: PublicSession;
   error?: string;
   answeredAt?: number;
@@ -47,8 +51,13 @@ const startBody = z.object({
   label: z.string().max(200).optional(),
   scope: z.enum(["admin", "client"]).optional(),
   verifierHash: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  deliver: z.enum(["token", "credential"]).optional(),
 }).strict();
 const pollBody = z.object({ verifier: z.string().min(32).max(128) }).strict();
+const allowBody = z.object({ code: z.string().max(32).optional() }).strict();
+/** Wrong codes typed for one desktop sign-in before it is refused. */
+const MAX_CODE_TRIES = 3;
+const normalCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const cleanLabel = (value: string | undefined) =>
@@ -61,7 +70,7 @@ function matchingCode(): string {
 }
 
 const wire = (request: CliLoginRequest): CliLoginWire => ({
-  id: request.id, code: request.code, label: request.label, scopes: [...request.scopes], local: request.local,
+  id: request.id, code: request.code, label: request.label, scopes: [...request.scopes], desktop: request.deliver === "credential", local: request.local,
   source: request.source, createdAt: request.createdAt, expiresAt: request.expiresAt,
 });
 
@@ -112,6 +121,7 @@ export function createCliLogin(deps: CliLoginDeps) {
       createdAt: at,
       expiresAt: at + CLI_LOGIN_TTL_MS,
       verifierHash: Buffer.from(parsed.data.verifierHash, "base64url"),
+      deliver: parsed.data.deliver ?? "token",
       state: "waiting",
     };
     requests.set(request.id, request);
@@ -130,6 +140,9 @@ export function createCliLogin(deps: CliLoginDeps) {
     }
     if (request.state === "waiting") return void json(res, 202, { state: "waiting", expiresAt: request.expiresAt });
     requests.delete(id);
+    if (request.state === "allowed" && request.deliver === "credential") {
+      return void json(res, 200, { state: "allowed", credential: request.credential });
+    }
     if (request.state === "allowed") {
       return void json(res, 200, { state: "allowed", token: request.token, session: request.session, environment: deps.environment() });
     }
@@ -158,6 +171,10 @@ export function createCliLogin(deps: CliLoginDeps) {
       request.error = error instanceof Error ? error.message : String(error);
       return;
     }
+    if (request.deliver === "credential") {
+      Object.assign(request, { state: "allowed", credential: opened.credential, answeredAt: now() });
+      return;
+    }
     const exchanged = deps.sessions.exchange({ code: opened.credential, label: request.label, source: request.source });
     if (!exchanged.ok) {
       request.state = "failed";
@@ -168,7 +185,7 @@ export function createCliLogin(deps: CliLoginDeps) {
     Object.assign(request, { state: "allowed", token: exchanged.token, session: exchanged.session, answeredAt: now() });
   }
 
-  const routes: RouteHandler = async ({ res, path, method, auth }) => {
+  const routes: RouteHandler = async ({ req, res, path, method, auth }) => {
     const answer = ANSWER.exec(path);
     if (path !== CLI_LOGIN_PATH && !answer) return PASS;
     if (!ownerOrAdmin(auth)) return void json(res, 403, { error: "only the owner or an admin allows a terminal" });
@@ -180,7 +197,23 @@ export function createCliLogin(deps: CliLoginDeps) {
     const request = waiting().find((candidate) => candidate.id === answer[1]);
     if (!request) return void json(res, 404, { error: "that sign-in request ended" });
     if (answer[2] === "deny") Object.assign(request, { state: "denied", answeredAt: now() });
-    else allow(request);
+    else {
+      // Security: a link can carry a desktop request's id and code to someone else, so the person types the code their
+      // own desktop app shows; only the app that asked can show it.
+      if (request.deliver === "credential") {
+        const typed = allowBody.safeParse(await readBody(req, 1_024).catch(() => null));
+        const presented = digest(normalCode(typed.success ? typed.data.code ?? "" : ""));
+        if (!timingSafeEqual(presented, digest(normalCode(request.code)))) {
+          request.codeTries = (request.codeTries ?? 0) + 1;
+          if (request.codeTries >= MAX_CODE_TRIES) {
+            Object.assign(request, { state: "denied", answeredAt: now() });
+            deps.changed();
+          }
+          return void json(res, 403, { error: "that is not the code the desktop app shows", code: "desktop_code_mismatch" });
+        }
+      }
+      allow(request);
+    }
     deps.changed();
     json(res, request.state === "failed" ? 403 : 200, request.state === "failed" ? { error: request.error } : { ok: true, state: request.state });
   };

@@ -202,6 +202,8 @@ const __APP_VERSION__: string;
         menu: (options?: { from?: "howto" }) => Promise<void>;
         /** Back to This computer, from a saved server's sign-in page: only from the person's click. Absent on an older app. */
         thisComputer?: () => Promise<unknown>;
+        /** Signs this app in to the server this page belongs to through the default browser; resolves with the code the browser shows beside Allow. */
+        signInWithBrowser?: () => Promise<{ code: string }>;
         /** One plain line for the next page: a team this person is no longer in (served once), or, while it runs, that the
          * clean workspace or a profile (`profile`) of this computer's own isn't where the Cloud's bots are. */
         line?: () => Promise<{ kind: "left"; name: string } | { kind: "clean"; saved?: boolean } | { kind: "profile"; name?: string } | null>;

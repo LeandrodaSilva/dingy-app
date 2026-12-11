@@ -121,6 +121,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
   const [environment, setEnvironment] = useState<EnvironmentDescriptor | null>(null);
   const [session, setSession] = useState<SessionState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [browserCode, setBrowserCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attemptId, setAttemptId] = useState(() => newAttemptId());
   const [mode, setMode] = useState<"email" | "code">(initialEmail && !initialCode ? "email" : "code");
@@ -212,6 +213,16 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
     if (!google) return;
     setBusy(true);
     setError(null);
+    const inBrowser = window.ogb?.workspaces?.signInWithBrowser;
+    if (inBrowser) {
+      try {
+        setBrowserCode((await inBrowser()).code);
+      } catch (failure) {
+        setBusy(false);
+        setError(failure instanceof Error ? failure.message : String(failure));
+      }
+      return;
+    }
     const result = await googleSignIn(google, label);
     setBusy(false);
     if (!result.ok) {
@@ -262,6 +273,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
         ) : googleMode && google ? (
           <div data-google-sign-in>
             {error ? <p className="mt-3 text-[13px] text-danger">{error}</p> : null}
+            {browserCode ? <p role="status" className="mt-3 text-[14px]">{t("pair.browserCode", { code: browserCode })}</p> : null}
             <button type="button" onClick={() => void signInWithGoogle()} disabled={busy} className={button}>
               {t(busy ? "pair.signingIn" : "pair.google")}
             </button>
