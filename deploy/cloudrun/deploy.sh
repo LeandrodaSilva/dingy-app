@@ -42,7 +42,7 @@ gcloud run deploy "$SERVICE" \
   --port 8080 --allow-unauthenticated \
   --add-volume "name=state,type=cloud-storage,bucket=$BUCKET,mount-options=uid=1001;gid=1001;implicit-dirs" \
   --add-volume-mount "volume=state,mount-path=/mnt/state" \
-  --set-env-vars "^|^OMB_STATE_DIR=/mnt/state|OMB_SIGNIN_EMAILS=$OMB_SIGNIN_EMAILS|OMB_FIREBASE_API_KEY=$OMB_FIREBASE_API_KEY|OMB_FIREBASE_PROJECT_ID=${OMB_FIREBASE_PROJECT_ID:-$GCP_PROJECT}|OMB_SERVER_NAME=${OMB_SERVER_NAME:-MausBot}${URL:+|OMB_PUBLIC_URL=$URL|OMB_WEBHOOK_PUBLIC_URL=$URL}"
+  --set-env-vars "^|^OMB_STATE_DIR=/mnt/state|OMB_STATE_BUCKET=$BUCKET|OMB_SIGNIN_EMAILS=$OMB_SIGNIN_EMAILS|OMB_FIREBASE_API_KEY=$OMB_FIREBASE_API_KEY|OMB_FIREBASE_PROJECT_ID=${OMB_FIREBASE_PROJECT_ID:-$GCP_PROJECT}|OMB_SERVER_NAME=${OMB_SERVER_NAME:-MausBot}${URL:+|OMB_PUBLIC_URL=$URL|OMB_WEBHOOK_PUBLIC_URL=$URL}"
 
 if [ -z "$URL" ]; then
   URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')

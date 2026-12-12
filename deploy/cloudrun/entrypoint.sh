@@ -38,9 +38,24 @@ restore() {
   echo "state: restored from $STATE as $OWNER"
 }
 
+# Cloud Storage FUSE caches what it last read of a file for about a minute, long enough for an old instance to miss
+# that a new one claimed the bucket: read the claim from the Cloud Storage API instead, with the instance's token.
+current_owner() {
+  if [ -n "${OMB_STATE_BUCKET:-}" ]; then
+    token=$(curl -sf --max-time 5 -H 'Metadata-Flavor: Google' \
+      http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
+      | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+    [ -n "$token" ] && curl -sf --max-time 10 -H "Authorization: Bearer $token" \
+      "https://storage.googleapis.com/storage/v1/b/$OMB_STATE_BUCKET/o/owner?alt=media" && return 0
+    echo "state: could not read the owner from Cloud Storage; reading the mount" >&2
+  fi
+  cat "$STATE/owner" 2>/dev/null
+}
+
 owns_state() {
-  [ "$(cat "$STATE/owner" 2>/dev/null)" = "$OWNER" ] && return 0
-  echo "state: $(cat "$STATE/owner" 2>/dev/null) owns the bucket now; $OWNER no longer saves" >&2
+  owner=$(current_owner)
+  [ "$owner" = "$OWNER" ] && return 0
+  echo "state: $owner owns the bucket now; $OWNER no longer saves" >&2
   return 1
 }
 
@@ -53,7 +68,7 @@ app_databases() {
 
 save() {
   [ -n "$STATE" ] || return 0
-  owns_state || return 0
+  owns_state || return 1
   # shortcut: Cloud Storage FUSE takes no symlinks, so none is saved; keep them in a list if one ever matters.
   timeout 600 rsync -a --delete --no-specials --no-devices --no-links \
     --exclude='*.lease' --exclude='/.cache/' --exclude='/.npm/' --exclude='/node-compile-cache/' --exclude='/.codex/tmp/' \
@@ -96,8 +111,7 @@ SAVER=$!
 stop() {
   kill "$SAVER" 2>/dev/null; wait "$SAVER" 2>/dev/null
   kill -TERM "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null
-  save
-  echo "state: saved"
+  save && echo "state: saved"
   kill -TERM "$CADDY" 2>/dev/null
   exit 0
 }
