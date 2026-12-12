@@ -24,7 +24,7 @@ export function DesktopSignInPage({ request }: { request: DesktopSignInRequest }
   const [google, setGoogle] = useState<EnvironmentDescriptor["capabilities"]["googleSignIn"]>();
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  const [asked, setAsked] = useState<CliLoginWire | null>(null);
+  const [asked, setAsked] = useState<CliLoginWire | null | undefined>(undefined);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +53,7 @@ export function DesktopSignInPage({ request }: { request: DesktopSignInRequest }
   async function confirm() {
     setBusy(true);
     setError(null);
-    const res = await serverFetch(`${CLI_LOGIN_PATH}/${encodeURIComponent(request.id)}/allow`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }), credentials: "same-origin" });
+    const res = await serverFetch(`${CLI_LOGIN_PATH}/${encodeURIComponent(request.id)}/allow`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, desktop: true }), credentials: "same-origin" });
     setBusy(false);
     if (res.ok) setDone(true);
     else setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t("pair.desktop.failed"));
@@ -77,6 +77,8 @@ export function DesktopSignInPage({ request }: { request: DesktopSignInRequest }
                   {t(busy ? "pair.signingIn" : "pair.google")}
                 </button>
               </>
+            ) : signedIn && asked === undefined ? null : signedIn && !asked?.desktop ? (
+              <p role="alert" className="mt-3 text-[13px] text-danger">{t("pair.desktop.failed")}</p>
             ) : signedIn ? (
               <>
                 {asked ? <p data-desktop-sign-in-from className="mt-1.5 text-[13px] text-ink-secondary">{t("pair.desktop.from", { label: asked.label, source: asked.source, time: new Date(asked.createdAt).toLocaleTimeString() })}</p> : null}

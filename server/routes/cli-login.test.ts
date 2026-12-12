@@ -98,6 +98,13 @@ describe("the terminal sign-in route", () => {
     expect(await request.poll()).toMatchObject({ status: 403, body: { state: "denied" } });
   });
 
+  it("never approves a terminal's request from the desktop page, whatever code is typed", async () => {
+    const { ask, call } = await listen();
+    const terminal = await ask();
+    expect(await call("POST", `/api/auth/cli-login/${terminal.body.id}/allow`, { code: terminal.body.code, desktop: true })).toMatchObject({ status: 403, body: { code: "not_desktop" } });
+    expect((await terminal.poll()).status).toBe(202);
+  });
+
   it("ends a request nobody answers after ten minutes", async () => {
     const { ask, call, later } = await listen();
     const request = await ask();

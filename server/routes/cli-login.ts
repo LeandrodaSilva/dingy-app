@@ -54,7 +54,7 @@ const startBody = z.object({
   deliver: z.enum(["token", "credential"]).optional(),
 }).strict();
 const pollBody = z.object({ verifier: z.string().min(32).max(128) }).strict();
-const allowBody = z.object({ code: z.string().max(32).optional() }).strict();
+const allowBody = z.object({ code: z.string().max(32).optional(), desktop: z.literal(true).optional() }).strict();
 /** Wrong codes typed for one desktop sign-in before it is refused. */
 const MAX_CODE_TRIES = 3;
 const normalCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -198,11 +198,14 @@ export function createCliLogin(deps: CliLoginDeps) {
     if (!request) return void json(res, 404, { error: "that sign-in request ended" });
     if (answer[2] === "deny") Object.assign(request, { state: "denied", answeredAt: now() });
     else {
-      // Security: a link can carry a desktop request's id and code to someone else, so the person types the code their
-      // own desktop app shows; only the app that asked can show it.
+      // Security: a link can carry a request's id to someone else, so the person types the code their own desktop app
+      // shows; only the app that asked can show it. The desktop page names itself, so a terminal's request, which checks
+      // no code, is never approved from that page.
+      const typed = allowBody.safeParse(await readBody(req, 1_024).catch(() => null));
+      if (!typed.success) return void json(res, 400, { error: "send nothing, or the desktop app's code" });
+      if (typed.data.desktop && request.deliver !== "credential") return void json(res, 403, { error: "that sign-in was not asked by the desktop app", code: "not_desktop" });
       if (request.deliver === "credential") {
-        const typed = allowBody.safeParse(await readBody(req, 1_024).catch(() => null));
-        const presented = digest(normalCode(typed.success ? typed.data.code ?? "" : ""));
+        const presented = digest(normalCode(typed.data.code ?? ""));
         if (!timingSafeEqual(presented, digest(normalCode(request.code)))) {
           request.codeTries = (request.codeTries ?? 0) + 1;
           if (request.codeTries >= MAX_CODE_TRIES) {
