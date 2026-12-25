@@ -579,6 +579,14 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public func projected(forThread selectedThreadId: String) -> Bot? {
         let task = tasks?.first { $0.threadId == selectedThreadId }
         guard task != nil || selectedThreadId == threadId else { return nil }
+        return projected(threadId: selectedThreadId, task: task)
+    }
+
+    func projected(onto task: BotTask) -> Bot {
+        projected(threadId: task.threadId, task: tasks == nil ? nil : task)
+    }
+
+    private func projected(threadId selectedThreadId: String, task: BotTask?) -> Bot {
         var view = self
         view.threadId = selectedThreadId
         view.modelSelection = task?.modelSelection ?? modelSelection

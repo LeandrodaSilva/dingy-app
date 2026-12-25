@@ -55,6 +55,31 @@ final class UpdatesTests: XCTestCase {
         }
     }
 
+    func testOnlyCurrentThreadInheritsBotFlagsAndSiblingUpdatesKeepTheirOwnSettings() throws {
+        var bot = try XCTUnwrap(try hydrated.bot("bot-busy"))
+        bot.busy = true
+        bot.unread = true
+        bot.tasks = [
+            BotTask(threadId: "quiet", title: "", createdAt: 0),
+            BotTask(threadId: bot.threadId, title: "", createdAt: 0),
+            BotTask(threadId: "busy", title: "", createdAt: 0, busy: true, autoApprove: true),
+            BotTask(threadId: "unread", title: "", createdAt: 0, unread: true),
+            BotTask(threadId: "ask", title: "", createdAt: 0, activity: "waiting-on-you"),
+            BotTask(threadId: "held", title: "", createdAt: 0),
+        ]
+        var state = CompanionState()
+        state.bots = [bot]
+        state.pendingQueued["held"] = [QueuedSend(queueId: "q", text: "Check", reason: "capacity")]
+        let updates = state.updates(detail: .full)
+        XCTAssertEqual(updates.map(\.chat.threadId), ["ask", "busy", "held", bot.threadId, "unread"])
+        for update in updates {
+            guard case let .bot(projected) = update.chat else { return XCTFail("Expected bot") }
+            XCTAssertEqual(projected, bot.projected(forThread: projected.threadId))
+        }
+        state.bots[0].tasks = nil
+        XCTAssertEqual(state.updates(detail: .full).map(\.chat.threadId), [bot.threadId])
+    }
+
     func testNewestApprovalHeadsTheListAndEachChatKeepsOneRow() throws {
         let needsYou = try hydrated.updates(detail: .full).filter { $0.kind == .needsYou }
         XCTAssertEqual(needsYou.map(\.chat.name), ["Pesto", "Sage"])

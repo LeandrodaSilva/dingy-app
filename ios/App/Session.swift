@@ -135,6 +135,8 @@ final class Session: ObservableObject {
     /// panel can be pushed twice in a navigation stack, and the last one to
     /// close is the one that should turn screens back off.
     private var screenWatchers = 0
+    private static let chatBatchNanoseconds: UInt64 = 100_000_000
+    private static let screenBatchNanoseconds: UInt64 = 50_000_000
     /// Authenticated avatar bytes shared by roster, header, group and task
     /// surfaces. Both entry count and byte cost are bounded because one valid
     /// uploaded image may be 10 MB.
@@ -440,7 +442,7 @@ final class Session: ObservableObject {
                 continuation.onTermination = { _ in producer.cancel() }
             }
             do {
-                for try await batch in eventBatches(events) {
+                for try await batch in eventBatches(events, intervalNanoseconds: Self.chatBatchNanoseconds) {
                     guard !Task.isCancelled, let self else { return }
                     self.applyStreamBatch(batch)
                 }
@@ -1044,7 +1046,8 @@ final class Session: ObservableObject {
                     since: streamResume.cursor(resuming: state.cursor),
                     screens: screenWatchers > 0
                 )
-                for try await batch in eventBatches(events) {
+                let interval = screenWatchers > 0 ? Self.screenBatchNanoseconds : Self.chatBatchNanoseconds
+                for try await batch in eventBatches(events, intervalNanoseconds: interval) {
                     if Task.isCancelled { return }
 
                     if let first = batch.first, case let .hello(cursor, resumed) = first.frame {
@@ -1102,6 +1105,15 @@ final class Session: ObservableObject {
             reconnectDelay = reconnectDelay == 0 ? 1 : min(reconnectDelay * 2, 15)
             try? await Task.sleep(nanoseconds: reconnectDelay * 1_000_000_000)
         }
+    }
+
+    func observeSurfaceUpdates(_ publish: @escaping (Session) -> Void) -> AnyCancellable {
+        let window = SurfaceUpdateWindow { [weak self] in
+            if let self { publish(self) }
+        }
+        return $state.map { _ in () }
+            .merge(with: $connection.map { _ in () })
+            .sink { window.signal() }
     }
 
     private func applyStreamBatch(_ batch: [StreamFrame]) {

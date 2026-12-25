@@ -10,17 +10,12 @@ public struct BotThreadGroup: Identifiable, Hashable, Sendable {
 
 /// Pin, then newest update. Equal stamps keep the caller's order.
 public func threadsInListOrder(_ threads: [BotTask]) -> [BotTask] {
-    threads.enumerated()
-        .sorted { lhs, rhs in
-            let leftPinned = lhs.element.pinned == true
-            let rightPinned = rhs.element.pinned == true
-            if leftPinned != rightPinned { return leftPinned && !rightPinned }
-            let left = lhs.element.listStamp
-            let right = rhs.element.listStamp
-            if left != right { return left > right }
-            return lhs.offset < rhs.offset
-        }
-        .map(\.element)
+    threads.sorted { lhs, rhs in
+        let leftPinned = lhs.pinned == true
+        let rightPinned = rhs.pinned == true
+        if leftPinned != rightPinned { return leftPinned }
+        return lhs.listStamp > rhs.listStamp
+    }
 }
 
 extension BotTask {
@@ -102,21 +97,25 @@ extension Bot {
         }
         let ordered = threadsInListOrder(threads)
 
-        var projectIDs = Set<String>()
-        let savedProjects = (projects ?? []).filter { projectIDs.insert($0.id).inserted }
-        let folderProjects = search.isEmpty
-            ? savedProjects.enumerated().sorted { lhs, rhs in
-                let left = ordered.firstIndex { $0.projectId == lhs.element.id } ?? Int.max
-                let right = ordered.firstIndex { $0.projectId == rhs.element.id } ?? Int.max
-                return left == right ? lhs.offset < rhs.offset : left < right
-            }.map(\.element)
-            : savedProjects
-        var groups = folderProjects.compactMap { project -> BotThreadGroup? in
-            let filed = ordered.filter { $0.projectId == project.id }
-            return filed.isEmpty ? nil : BotThreadGroup(project: project, tasks: filed)
+        var projectsByID: [String: BotProject] = [:]
+        var folders: [BotProject] = []
+        for project in projects ?? [] where projectsByID[project.id] == nil {
+            projectsByID[project.id] = project
+            if !search.isEmpty { folders.append(project) }
         }
-        let unfiled = ordered.filter { task in
-            task.projectId.map { !projectIDs.contains($0) } ?? true
+        var filed: [String: [BotTask]] = [:]
+        var unfiled: [BotTask] = []
+        for task in ordered {
+            guard let id = task.projectId, let project = projectsByID[id] else {
+                unfiled.append(task)
+                continue
+            }
+            if search.isEmpty && filed[id] == nil { folders.append(project) }
+            filed[id, default: []].append(task)
+        }
+        var groups = folders.compactMap { project -> BotThreadGroup? in
+            guard let tasks = filed[project.id] else { return nil }
+            return BotThreadGroup(project: project, tasks: tasks)
         }
         if !unfiled.isEmpty {
             groups.append(BotThreadGroup(project: nil, tasks: unfiled))
@@ -149,33 +148,20 @@ extension Bot {
     /// The bell, Updates, and Live Activity stay on attention order. The
     /// thread tree uses `threadsInListOrder` instead.
     public func attentionOrderedTasks(queuedThreadIds: Set<String> = []) -> [BotTask] {
-        let threads: [BotTask]
-        if tasks == nil {
-            threads = [legacyThread]
-        } else {
-            threads = visibleTasks.filter { task in
-                !(task.isClosed || task.isArchived)
-                    || task.demandsAttention(queued: queuedThreadIds.contains(task.threadId))
-                    || task.threadId == threadId
-            }
-        }
-        return threadsInAttentionOrder(threads, queuedThreadIds: queuedThreadIds)
+        attentionOrderedTasks(queuedThreadIds: queuedThreadIds, including: { _ in true })
     }
 
-    /// Order, never filter: whatever the caller passed stays in the list,
-    /// only its position changes. The stored index rides along so equal
-    /// ranks keep stored order even where sort is not guaranteed stable.
-    private func threadsInAttentionOrder(
-        _ threads: [BotTask],
-        queuedThreadIds: Set<String>
-    ) -> [BotTask] {
-        threads.enumerated()
-            .map { (index: $0.offset, task: $0.element) }
-            .sorted {
-                let lhs = attentionRank($0.task, queued: queuedThreadIds.contains($0.task.threadId))
-                let rhs = attentionRank($1.task, queued: queuedThreadIds.contains($1.task.threadId))
-                return lhs == rhs ? $0.index < $1.index : lhs < rhs
-            }
-            .map(\.task)
+    func attentionOrderedTasks(queuedThreadIds: Set<String>, including include: (BotTask) -> Bool) -> [BotTask] {
+        let threads = (tasks ?? [legacyThread]).filter { task in
+            guard task.routineRunId == nil, include(task) else { return false }
+            return !(task.isClosed || task.isArchived)
+                || task.demandsAttention(queued: queuedThreadIds.contains(task.threadId))
+                || task.threadId == threadId
+        }
+        return threads.sorted { lhs, rhs in
+            let left = attentionRank(lhs, queued: queuedThreadIds.contains(lhs.threadId))
+            let right = attentionRank(rhs, queued: queuedThreadIds.contains(rhs.threadId))
+            return left < right
+        }
     }
 }

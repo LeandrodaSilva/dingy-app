@@ -12,6 +12,28 @@ final class RemoteGestureScrollZoomTests: XCTestCase {
         return core
     }
 
+    func testClockRunsOnlyForPendingHoldsAndMomentum() {
+        var core = core(.direct)
+        XCTAssertFalse(core.needsTick)
+        _ = core.handle(TouchSample(id: 1, phase: .began, x: 500, y: 500, t: 0))
+        XCTAssertTrue(core.needsTick)
+        _ = core.tick(at: 0.6)
+        XCTAssertFalse(core.needsTick)
+        _ = core.handle(TouchSample(id: 1, phase: .ended, x: 500, y: 500, t: 0.7))
+        _ = core.handle(TouchSample(id: 2, phase: .began, x: 500, y: 500, t: 1))
+        _ = core.handle(TouchSample(id: 2, phase: .moved, x: 500, y: 600, t: 1.016))
+        _ = core.handle(TouchSample(id: 2, phase: .ended, x: 500, y: 600, t: 1.032))
+        XCTAssertTrue(core.needsTick)
+        for step in 1...600 where core.needsTick {
+            _ = core.tick(at: 1.032 + Double(step) * 0.016)
+        }
+        XCTAssertFalse(core.needsTick)
+        _ = core.handle(TouchSample(id: 3, phase: .began, x: 500, y: 500, t: 12))
+        XCTAssertTrue(core.needsTick)
+        _ = core.flush()
+        XCTAssertFalse(core.needsTick)
+    }
+
     /// Direct mode is a touchscreen: the page moves with the finger, so
     /// dragging down scrolls the content up.
     func testOneFingerDragScrollsInDirectMode() {

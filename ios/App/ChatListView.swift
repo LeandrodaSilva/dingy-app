@@ -1054,7 +1054,7 @@ struct ChatRow: View, Equatable {
             .frame(maxHeight: .infinity)
 
             HStack(alignment: .top, spacing: 14) {
-                ChatAvatarView(chat: chat, size: 52, state: state, animated: state.showsActivity)
+                ChatAvatarView(chat: chat, size: 52, state: state, animated: chat.busy && state.showsActivity)
                     .padding(.top, 12)
 
                 VStack(alignment: .leading, spacing: 4) {

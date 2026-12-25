@@ -1,44 +1,44 @@
 import XCTest
-import Combine
 @testable import CompanionCore
 
 final class LiveActivityUpdatesTests: XCTestCase {
     @MainActor
     func testFixedWindowPublishesDuringTrafficAndClearsAfterUnpair() async throws {
-        let source = CurrentValueSubject<Int?, Never>(0)
+        var latest: Int? = 0
         let active = expectation(description: "update arrives while fleet is still publishing")
         let cleared = expectation(description: "final unpair clears the compact surface")
         var deliveries: [Int?] = []
-        let observation = source
-            .collect(.byTime(DispatchQueue.main, .milliseconds(100)))
-            .compactMap(\.last)
-            .sink { value in
-                deliveries.append(value)
-                if deliveries.count == 1 {
-                    XCTAssertNotEqual(value, 0, "startup must wait for its first window")
-                    active.fulfill()
-                }
-                if value == nil { cleared.fulfill() }
+        var window: SurfaceUpdateWindow? = SurfaceUpdateWindow(delay: .milliseconds(100)) {
+            deliveries.append(latest)
+            if deliveries.count == 1 {
+                XCTAssertNotEqual(latest, 0, "startup must wait for its first window")
+                active.fulfill()
             }
+            if latest == nil { cleared.fulfill() }
+        }
+        window?.signal()
         XCTAssertTrue(deliveries.isEmpty, "do not publish the cold-launch empty state immediately")
         var sequence = 0
         let producer = Task { @MainActor in
             while !Task.isCancelled {
                 sequence += 1
-                source.send(sequence)
+                latest = sequence
+                window?.signal()
                 do { try await Task.sleep(nanoseconds: 10_000_000) } catch { return }
             }
         }
-        defer { producer.cancel(); observation.cancel() }
+        defer { producer.cancel() }
         await fulfillment(of: [active], timeout: 2)
         XCTAssertFalse(producer.isCancelled)
         producer.cancel()
         await producer.value
-        source.send(nil)
+        latest = nil
+        window?.signal()
         await fulfillment(of: [cleared], timeout: 2)
-        observation.cancel()
         let count = deliveries.count
-        source.send(999)
+        latest = 999
+        window?.signal()
+        window = nil
         try await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertEqual(deliveries.count, count, "cancelled compact surfaces must stop receiving")
     }

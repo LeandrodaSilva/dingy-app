@@ -298,13 +298,7 @@ public struct WidgetSnapshotStore: Sendable {
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(snapshot)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let tempURL = directory.appendingPathComponent(Self.fileName + ".tmp-" + UUID().uuidString)
-        try data.write(to: tempURL, options: .atomic)
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            _ = try FileManager.default.replaceItemAt(fileURL, withItemAt: tempURL)
-        } else {
-            try FileManager.default.moveItem(at: tempURL, to: fileURL)
-        }
+        try data.write(to: fileURL, options: .atomic)
     }
 
     /// Removes the snapshot. A file that never existed is not an error.

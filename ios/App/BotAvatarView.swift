@@ -15,6 +15,9 @@ struct BotAvatarView: View {
 
     @Environment(\.avatarLoader) private var avatars
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.conservePower) private var conservePower
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
     @State private var failed = false
 
@@ -69,12 +72,12 @@ struct BotAvatarView: View {
     /// `images` itself. Stills keep the original path.
     @ViewBuilder
     private func attachment(_ image: UIImage) -> some View {
-        if image.images == nil {
-            Image(uiImage: image)
+        if image.images != nil, scenePhase == .active, !conservePower, !reduceMotion {
+            AnimatedAttachmentView(image: image)
+        } else {
+            Image(uiImage: image.images?.first ?? image)
                 .resizable()
                 .scaledToFill()
-        } else {
-            AnimatedAttachmentView(image: image)
         }
     }
 
