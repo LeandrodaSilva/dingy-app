@@ -45,16 +45,10 @@ final class WidgetSyncBridge {
     }
 
     func attach(to session: Session) {
-        // Both the fleet and the connection matter: an unpaired app must
-        // clear the snapshot even when no state change would have said so.
-        // A fixed window keeps startup's grace without waiting forever for
-        // a busy fleet to go quiet. Empty windows publish nothing.
-        cancellable = Publishers.CombineLatest(session.$state, session.$connection)
-            .collect(.byTime(DispatchQueue.main, .milliseconds(400)))
-            .compactMap(\.last)
-            .sink { [weak self] state, connection in
-                self?.sync(state, connectionID: connection?.id)
-            }
+        guard writer != nil else { return }
+        cancellable = session.observeSurfaceUpdates { [weak self] session in
+            self?.sync(session.state, connectionID: session.connection?.id)
+        }
     }
 
     /// The last write before suspension. The current window may not yet

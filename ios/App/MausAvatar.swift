@@ -83,31 +83,58 @@ struct MausAvatar: View {
     /// Set by a screen that can show many busy faces at once (comfortable
     /// Home), so only so many of them move; nil everywhere else.
     @Environment(\.mascotMotionBudget) private var motionBudget
-    @State private var engine = MausFaceEngine()
+    @Environment(\.conservePower) private var conservePower
 
     var body: some View {
-        if animated, let motionBudget {
-            // Under a budget an opted-in face moves on its turn and holds
-            // its resting frame until then.
+        let live = animated && !reduceMotion && !conservePower && scenePhase == .active
+        if live, let motionBudget {
             MascotMotionTurn(budget: motionBudget) { moving in face(moving: moving) }
         } else {
-            face(moving: animated)
+            face(moving: live)
         }
     }
 
-    private func face(moving: Bool) -> some View {
-        // Even an opted-in face stops when the app is not active: nothing is
-        // watching, and in the background the redraws only cost battery.
-        let live = moving && !reduceMotion && scenePhase == .active
-        return TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !live)) { timeline in
+    @ViewBuilder private func face(moving: Bool) -> some View {
+        if moving {
+            AnimatedMausFace(color: color, state: state, size: size, bodyId: bodyId, comets: comets)
+        } else {
+            MausFaceStill(color: color, state: state, size: size, bodyId: bodyId, comets: comets,
+                          at: Date(timeIntervalSinceReferenceDate: 0))
+                .equatable()
+        }
+    }
+}
+
+private struct AnimatedMausFace: View {
+    let color: String
+    let state: MausState
+    let size: CGFloat
+    let bodyId: String?
+    let comets: Bool
+    @State private var engine = MausFaceEngine()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
             Canvas { context, canvasSize in
                 engine.setState(state, now: timeline.date)
-                if live { engine.step(now: timeline.date) }
-                engine.draw(in: &context, size: canvasSize, color: color, bodyId: bodyId, bodyMotion: live, comets: comets, at: timeline.date)
+                engine.step(now: timeline.date)
+                engine.draw(in: &context, size: canvasSize, color: color, bodyId: bodyId,
+                            bodyMotion: true, comets: comets, at: timeline.date)
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+private struct ConservePowerKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var conservePower: Bool {
+        get { self[ConservePowerKey.self] }
+        set { self[ConservePowerKey.self] = newValue }
     }
 }
 
@@ -189,7 +216,7 @@ extension EnvironmentValues {
 /// The resting face for a state, drawn once and still. For places the
 /// engine cannot run — a widget, a Live Activity — where the system renders
 /// a snapshot and the face can only change between updates.
-struct MausFaceStill: View {
+struct MausFaceStill: View, Equatable {
     let color: String
     var state: MausState = .idle
     var size: CGFloat = 52

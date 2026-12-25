@@ -5,6 +5,7 @@
 // suspend it anyway and doing it deliberately means the cursor is written
 // down at a known point. Coming back asks the harness what was missed rather
 // than asking for everything.
+import Combine
 import SwiftUI
 import CompanionCore
 import UserNotifications
@@ -18,13 +19,26 @@ struct CompanionApp: App {
     @State private var session = Session()
     @StateObject private var liveCall = LiveCallController.forThisLaunch()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var conservePower = Self.shouldConservePower
     @State private var liveActivities = LiveActivityBridge()
     @State private var widgetSync = WidgetSyncBridge.makeAppGroupBridge()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
+    private static var shouldConservePower: Bool {
+        let process = ProcessInfo.processInfo
+        let thermal = process.thermalState
+        return process.isLowPowerModeEnabled || thermal == .serious || thermal == .critical
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(\.conservePower, conservePower)
+                .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
+                    .merge(with: NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange))
+                    .receive(on: DispatchQueue.main)) { _ in
+                        conservePower = Self.shouldConservePower
+                    }
                 .environmentObject(session)
                 .environmentObject(liveCall)
                 .environment(\.avatarLoader, AvatarLoader(session: session))
@@ -62,6 +76,7 @@ struct CompanionApp: App {
                     if LiveCallLifecycle.endsCall(on: phase.liveCallPhase) { liveCall.leaveForeground() }
                     switch phase {
                     case .active:
+                        conservePower = Self.shouldConservePower
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         session.connect()
                         Task { await session.refreshNotificationAuthorization() }

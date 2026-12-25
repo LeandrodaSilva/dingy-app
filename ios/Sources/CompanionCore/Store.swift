@@ -345,16 +345,20 @@ public struct CompanionState: Sendable {
     /// Visible conversations worth a badge. The bot-level flag is an
     /// aggregate, so it must not add another count beside its unread tasks.
     public var unreadCount: Int {
-        let botCount = bots.filter { $0.hidden != true }.reduce(0) { count, bot in
-            if bot.tasks?.contains(where: { $0.unread != nil }) == true {
-                return count + bot.visibleTasks.filter { $0.unread == true }.count
+        var count = 0
+        for bot in bots where bot.hidden != true {
+            var hasConversation = bot.tasks == nil
+            var hasUnreadFlags = false
+            for task in bot.tasks ?? [] {
+                if task.unread != nil { hasUnreadFlags = true }
+                guard task.routineRunId == nil else { continue }
+                hasConversation = true
+                if task.unread == true { count += 1 }
             }
-            // Legacy computers omit task unread flags entirely. Do not
-            // invent individual unread threads from their aggregate flag.
-            let hasConversation = bot.tasks == nil || !bot.visibleTasks.isEmpty
-            return count + (hasConversation && bot.unread ? 1 : 0)
+            if !hasUnreadFlags && hasConversation && bot.unread { count += 1 }
         }
-        return botCount + rooms.filter(\.unread).count
+        for room in rooms where room.unread { count += 1 }
+        return count
     }
 
     // MARK: - Hydrating

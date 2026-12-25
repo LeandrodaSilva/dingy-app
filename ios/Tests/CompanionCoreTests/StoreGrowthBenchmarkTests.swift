@@ -161,4 +161,31 @@ final class StoreGrowthBenchmarkTests: XCTestCase {
             report("visibleTranscript, one thread, \(label)", microseconds(transcript) / Double(calls), unit: "µs/call")
         }
     }
+
+    func testRosterWithManyThreadsAndFolders() throws {
+        var bot = try templateBot()
+        bot.messages = nil
+        bot.projects = (0..<40).map { BotProject(id: "p\($0)", name: "Folder \($0)") }
+        bot.tasks = (0..<500).map { index in
+            BotTask(threadId: "t\(index)", title: "Task", createdAt: Double(index),
+                    busy: index % 100 == 0, unread: false, projectId: "p\(index % 40)")
+        }
+        bot.threadId = "t0"
+        bot.hidden = false
+        var state = CompanionState()
+        state.bots = [bot]
+        let calls = 100
+        var updates = 0
+        var folders = 0
+        let updateTime = ContinuousClock().measure {
+            for _ in 0..<calls { updates += state.updates(detail: .full).count }
+        }
+        let folderTime = ContinuousClock().measure {
+            for _ in 0..<calls { folders += bot.threadGroups().count }
+        }
+        XCTAssertEqual(updates, 5 * calls)
+        XCTAssertEqual(folders, 40 * calls)
+        report("updates, 500 threads", microseconds(updateTime) / Double(calls), unit: "µs/call")
+        report("threadGroups, 500 threads", microseconds(folderTime) / Double(calls), unit: "µs/call")
+    }
 }

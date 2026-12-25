@@ -99,6 +99,7 @@ struct BrowserTouchSurface: UIViewRepresentable {
             let target = DisplayTarget()
             target.coordinator = self
             let link = CADisplayLink(target: target, selector: #selector(DisplayTarget.step))
+            link.isPaused = true
             link.add(to: .main, forMode: .common)
             displayLink = link
         }
@@ -142,6 +143,7 @@ struct BrowserTouchSurface: UIViewRepresentable {
         private var now: Double { CACurrentMediaTime() - startTime }
 
         private func emit(_ intents: [GestureIntent]) {
+            displayLink?.isPaused = !core.needsTick
             if !intents.isEmpty { onIntents(intents) }
             if shownTransform != core.transform || shownCursor != core.cursor {
                 shownTransform = core.transform

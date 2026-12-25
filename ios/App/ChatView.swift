@@ -132,7 +132,10 @@ struct ChatView: View {
 
     /// Bot selection is local to this screen; another device's navigation
     /// must not move a draft, approval, or Stop action to a different thread.
-    private var threadId: String { current.threadId }
+    private var threadId: String {
+        if case .bot = chat { return selectedThreadId }
+        return current.threadId
+    }
 
     private var selectedThreadWasRemoved: Bool {
         guard case let .bot(bot) = chat else { return false }
@@ -453,7 +456,7 @@ struct ChatView: View {
         .modifier(FollowsLatest(
             proxy: proxy,
             lastRowId: transcript.last?.id,
-            streamLength: session.state.streaming[threadId]?.count ?? 0,
+            streamLength: detail == .hidden ? 0 : (session.state.streaming[threadId]?.utf8.count ?? 0),
             // Read from the last layout, before this update's rows are
             // laid out: a tall new row that pushes the end off screen is
             // the transcript growing, not the reader leaving.
@@ -709,6 +712,8 @@ struct ChatView: View {
         // centred in the part of the square the hardware island does not cover
         let islandFaceCentre = IslandGeometry.top + IslandGeometry.size.height + (islandSide - IslandGeometry.size.height) / 2
         let headerFaceCentre = topInset + 26
+        let chat = current
+        let face = MausState.forChat(chat, in: session.state)
         let faceSize = 60 + 72 * facePhase
         let faceCentre = headerFaceCentre + (islandFaceCentre - headerFaceCentre) * facePhase
         return ZStack(alignment: .top) {
@@ -717,7 +722,8 @@ struct ChatView: View {
                     Color.clear
                 }
             }
-            ChatAvatarView(chat: current, size: faceSize, state: MausState.forChat(current, in: session.state), animated: MausState.forChat(current, in: session.state).showsActivity || islandExpanded, comets: islandExpanded)
+            ChatAvatarView(chat: chat, size: faceSize, state: face,
+                           animated: (chat.busy && face.showsActivity) || islandExpanded, comets: islandExpanded)
                 .offset(y: faceCentre - faceSize / 2)
                 .allowsHitTesting(false)
         }
@@ -3408,8 +3414,7 @@ struct StreamingBubble: View {
 private struct LiveStatusLine: View {
     let text: String
     /// The in-between message the line is showing. The line animates when
-    /// a new one lands, not on every batch of a streaming reply (20 a
-    /// second, each starting an animation over the last).
+    /// a new one lands.
     let step: String?
 
     var body: some View {

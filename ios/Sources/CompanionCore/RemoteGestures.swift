@@ -456,6 +456,14 @@ public struct GestureCore: Sendable {
         }
     }
 
+    private var hasMomentum: Bool {
+        abs(momentumX) > GestureConstants.momentumCutoff || abs(momentumY) > GestureConstants.momentumCutoff
+    }
+
+    public var needsTick: Bool {
+        driving && (longPressArmed || hasMomentum)
+    }
+
     /// Driven by the view's frame callback.
     ///
     /// The core cannot ask what time it is, so a hold only becomes observable
@@ -476,8 +484,7 @@ public struct GestureCore: Sendable {
 
         // A flick keeps scrolling after the finger leaves, and stops rather
         // than trickling deltas the person can no longer see.
-        guard abs(momentumX) > GestureConstants.momentumCutoff
-            || abs(momentumY) > GestureConstants.momentumCutoff else {
+        guard hasMomentum else {
             momentumX = 0
             momentumY = 0
             return []

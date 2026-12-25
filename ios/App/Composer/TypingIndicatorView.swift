@@ -14,6 +14,8 @@ struct TypingIndicatorView: View {
     /// Whose bubble this is, for VoiceOver: "Pepper is typing".
     let name: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.conservePower) private var conservePower
 
     static let dotSize: CGFloat = 8
     static let dotSpacing: CGFloat = 5
@@ -27,15 +29,16 @@ struct TypingIndicatorView: View {
     static let airborne: Double = 0.5
 
     var body: some View {
+        let paused = reduceMotion || conservePower || scenePhase != .active
         HStack(alignment: .bottom, spacing: 0) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { context in
                 HStack(spacing: Self.dotSpacing) {
                     ForEach(0..<3, id: \.self) { index in
-                        let lift = reduceMotion ? 0 : Self.lift(index, at: context.date.timeIntervalSinceReferenceDate)
+                        let lift = paused ? 0 : Self.lift(index, at: context.date.timeIntervalSinceReferenceDate)
                         Circle()
                             .fill(Color.secondary)
                             .frame(width: Self.dotSize, height: Self.dotSize)
-                            .opacity(reduceMotion ? 0.45 : 0.55 + 0.4 * lift)
+                            .opacity(paused ? 0.45 : 0.55 + 0.4 * lift)
                             .offset(y: -Self.bounceHeight * lift)
                     }
                 }

@@ -71,9 +71,14 @@ extension CompanionState {
             out.append(ChatUpdate(chat: chat, kind: .needsYou, line: card?.previewLine ?? "", card: card))
         }
 
+        let queued = queuedThreadIds
         for bot in bots where bot.hidden != true {
-            for task in bot.attentionOrderedTasks(queuedThreadIds: queuedThreadIds) {
-                guard let projected = bot.projected(forThread: task.threadId) else { continue }
+            let candidates = bot.attentionOrderedTasks(queuedThreadIds: queued) { task in
+                task.threadId == bot.threadId || task.busy == true || task.unread == true
+                    || task.activity == "waiting-on-you" || queued.contains(task.threadId)
+            }
+            for task in candidates {
+                let projected = bot.projected(onto: task)
                 let chat = Chat.bot(projected)
                 guard seen.insert(chat.conversationID).inserted else { continue }
                 if task.activity == "waiting-on-you" {
