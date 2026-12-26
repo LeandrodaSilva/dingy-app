@@ -5,6 +5,7 @@
 // not re-derive anything from provider events, because the server already
 // did that and having two folds is how two clients start disagreeing.
 import SwiftUI
+import Combine
 import CompanionCore
 import PhotosUI
 import UniformTypeIdentifiers
@@ -30,6 +31,8 @@ struct ChatView: View {
     /// The composer's text. Held, not observed: a keystroke redraws the
     /// composer (`DraftReader`) and leaves this body and the transcript be.
     @State private var composerDraft = ComposerDraft()
+    @State private var draftConnection: String?
+    @State private var restoredThread: String?
     /// Where the transcript rows' taps go (see `TranscriptRouter`).
     @State private var router = TranscriptRouter()
     /// The last render's reading of the thread, reused while it is unchanged.
@@ -300,6 +303,15 @@ struct ChatView: View {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
         .task(id: threadId) { await enterThread() }
+        .onReceive(session.workspace.$ready) { ready in
+            guard ready, restoredThread == nil, session.workspace.connection == session.connection?.id else { return }
+            restoredThread = threadId
+            if draft.isEmpty { draft = session.workspace.data.drafts[threadId] ?? "" }
+        }
+        .onReceive(composerDraft.$text.removeDuplicates().debounce(for: .milliseconds(900), scheduler: RunLoop.main)) { text in
+            guard text == draft, let draftConnection, draftConnection == session.connection?.id else { return }
+            session.workspace.draft(text, thread: threadId, connectionID: draftConnection)
+        }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
         }
@@ -325,12 +337,13 @@ struct ChatView: View {
         }
         .task(id: steering) { await expireSteering() }
         .onDisappear {
+            saveDraft()
             dictation.stop()
             resetFilePreview()
             cancelThreadOpen()
         }
         .onValueChange(of: scenePhase) { phase in
-            if phase != .active { dictation.stop() }
+            if phase != .active { dictation.stop(); saveDraft() }
         }
         .onValueChange(of: showingComputer) { shown in
             if shown { dictation.stop() }
@@ -805,7 +818,18 @@ struct ChatView: View {
     // MARK: - Thread lifecycle
 
     /// Opening a chat: remember it, load it, and mark it read.
+    private func saveDraft() {
+        guard let draftConnection, session.connection?.id == draftConnection else { return }
+        session.workspace.draft(draft, thread: threadId, connectionID: draftConnection)
+        session.workspace.cache(thread: threadId, force: true)
+    }
+
     private func enterThread() async {
+        draftConnection = session.connection?.id
+        if restoredThread == nil, session.workspace.ready {
+            restoredThread = threadId
+            if draft.isEmpty { draft = session.workspace.data.drafts[threadId] ?? "" }
+        }
         if selectedThreadWasRemoved { dismiss(); return }
         let openedChat = current
         session.threadSelection.rememberThread(openedChat, connectionID: session.connection?.id)
@@ -844,8 +868,10 @@ struct ChatView: View {
     /// back the next one's, and drop what belonged to the old thread.
     private func switchThread(from previous: String, to next: String) {
         dictation.stop()
+        session.workspace.draft(draft, thread: previous, connectionID: draftConnection)
+        session.workspace.cache(thread: previous)
         threadDrafts[previous] = ComposerSnapshot(text: draft, attachments: attachments, error: attachmentError)
-        let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
+        let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot(text: session.workspace.data.drafts[next] ?? "")
         draft = restored.text
         attachments = restored.attachments
         attachmentError = restored.error
@@ -1310,7 +1336,11 @@ struct ChatView: View {
         sendJumps &+= 1
         Task {
             let sent: Bool
-            if let question, !text.isEmpty {
+            if case .offline = session.status, session.workspace.data.queueEnabled, question == nil,
+               outgoingAttachments.isEmpty, explicitText == nil, draftConnection == session.connection?.id {
+                sent = session.workspace.queue(chat: chatAtSend, text: text)
+                if sent { attachmentError = "Saved to Outbox. Will send on reconnect." }
+            } else if let question, !text.isEmpty {
                 switch await session.answer(chat: chatAtSend, card: question.card, inWords: question.answer(text)) {
                 case .answered:
                     sent = true
@@ -1337,6 +1367,9 @@ struct ChatView: View {
                 else { threadDrafts[chatAtSend.threadId]?.error = failure }
                 session.actionError = nil
                 return
+            }
+            if session.workspace.data.drafts[chatAtSend.threadId] == draftAtSend {
+                session.workspace.draft("", thread: chatAtSend.threadId, connectionID: draftConnection)
             }
             if threadId != chatAtSend.threadId {
                 if threadDrafts[chatAtSend.threadId]?.text == draftAtSend { threadDrafts[chatAtSend.threadId]?.text = "" }
@@ -3095,8 +3128,7 @@ struct CardView: View {
                             Haptics.selection()
                             answering = true
                             Task {
-                                await actions.alwaysAllow(card)
-                                await actions.answer(card, choice: allow, rememberingPermission: false)
+                                await actions.alwaysAllow(card, choice: allow)
                                 answering = false
                             }
                         }

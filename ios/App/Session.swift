@@ -62,8 +62,17 @@ final class Session: ObservableObject {
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
     var pairedWithServer: Bool { connection?.pairedWithServer ?? false }
-    @Published private(set) var status: Status = .unpaired
+    let workspace = MobileStore()
+    @Published private(set) var status: Status = .unpaired {
+        didSet {
+            if status == .unauthorized, let id = connection?.id {
+                workspace.erase(id)
+                NotificationCoordinator.shared.removeBriefing()
+            }
+        }
+    }
     /// Transient, user-facing failures from an action they just took.
+    @Published var review: PermissionReview?
     @Published var actionError: String?
     /// One exact message the next opened chat should reveal.
     @Published private(set) var focusedMessageId: String?
@@ -94,7 +103,7 @@ final class Session: ObservableObject {
     /// NavigationStack the same way a notification response is.
     @Published private(set) var pendingChat: Chat?
 
-    private var client: CompanionClient?
+    private(set) var client: CompanionClient?
     /// Sent just before the phone stops talking to the active computer (a
     /// new pairing, a switch, forgetting it), while `client` and `state`
     /// still belong to it. A Live call hangs up here, so its end request
@@ -135,8 +144,13 @@ final class Session: ObservableObject {
     /// panel can be pushed twice in a navigation stack, and the last one to
     /// close is the one that should turn screens back off.
     private var screenWatchers = 0
-    private static let chatBatchNanoseconds: UInt64 = 100_000_000
-    private static let screenBatchNanoseconds: UInt64 = 50_000_000
+    private let cadence = StreamCadence()
+    var savingPower = false { didSet { adjustCadence() } }
+
+    private func adjustCadence() {
+        let working = state.bots.lazy.filter { $0.busy == true }.prefix(8).count
+        cadence.update(busy: working, screens: screenWatchers > 0, saving: savingPower)
+    }
     /// Authenticated avatar bytes shared by roster, header, group and task
     /// surfaces. Both entry count and byte cost are bounded because one valid
     /// uploaded image may be 10 MB.
@@ -201,8 +215,21 @@ final class Session: ObservableObject {
     init() {
         Self.removeStaleFilePreviews()
         _ = NotificationCoordinator.shared
-        NotificationCoordinator.shared.responseHandler = { [weak self] target in
-            Task { @MainActor in await self?.openNotification(target) }
+        PhonePush.shared.session = self
+        NotificationCoordinator.shared.responseHandler = { [weak self] alert, approve in
+            Task { @MainActor in
+                guard let self, let saved = self.connections.first(where: { PhonePush.tag($0.id) == alert.pairing }) else { return }
+                if self.connection?.id != saved.id { self.switchComputer(to: saved.id) }
+                guard self.connection?.id == saved.id else { return }
+                await self.openNotification(alert.target)
+                guard approve, self.connection?.id == saved.id, self.status == .live,
+                      let chat = self.state.chat(forThread: alert.target.threadId),
+                      let pending = self.state.pendingApprovals.first(where: { $0.threadId == chat.threadId }),
+                      let card = pending.message.card, card.isPermission, card.skillRequest == nil,
+                      card.teamMemoryRequest == nil, card.outboundRequest == nil, card.questionRequest == nil,
+                      let choice = card.options.first(where: { $0.lowercased() == "allow" }) else { return }
+                self.review = PermissionReview(chat: chat, card: card, choice: choice, connectionID: saved.id)
+            }
         }
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -361,6 +388,7 @@ final class Session: ObservableObject {
             }
             if arguments.contains("-busy-fleet-preview") { startBusyFleetPreview() }
             status = .live
+            workspace.preview()
             return
         }
 #endif
@@ -442,7 +470,7 @@ final class Session: ObservableObject {
                 continuation.onTermination = { _ in producer.cancel() }
             }
             do {
-                for try await batch in eventBatches(events, intervalNanoseconds: Self.chatBatchNanoseconds) {
+                for try await batch in eventBatches(events, cadence: self?.cadence) {
                     guard !Task.isCancelled, let self else { return }
                     self.applyStreamBatch(batch)
                 }
@@ -590,7 +618,12 @@ final class Session: ObservableObject {
     /// credential. Shared by companion and server pairing; `winner` is the
     /// route that answered, which a server pairing (one route) has no use for.
     private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+        let replacing = registry.connection(id: stored.id) != nil && (try? Keychain.token(for: stored.id)) != token
         try Keychain.save(token, for: stored.id)
+        if replacing {
+            workspace.erase(stored.id)
+            UserDefaults.standard.removeObject(forKey: "push." + PhonePush.tag(stored.id))
+        }
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
         updatedRegistry.upsert(stored)
@@ -620,6 +653,8 @@ final class Session: ObservableObject {
         registry = updatedRegistry
         connections = registry.connections
         self.connection = stored
+        PhonePush.shared.activate(stored.id)
+        workspace.activate(stored.id, session: self)
         self.token = token
         let liveRoutes = winner.map { route in
             [route] + stored.orderedEndpoints.filter { $0.url != route.url }
@@ -753,14 +788,24 @@ final class Session: ObservableObject {
 
     func forgetConnection(id: String) {
         guard let forgotten = registry.connection(id: id) else { return }
+        workspace.erase(id)
         let wasActive = registry.activeConnectionID == id
+        let key = "push." + PhonePush.tag(id)
+        if UserDefaults.standard.bool(forKey: key), let token = try? Keychain.token(for: id) {
+            let old = CompanionClient(connection: forgotten, token: token)
+            Task { try? await old.unregisterPush() }
+        }
+        UserDefaults.standard.removeObject(forKey: key)
         // A server session is ended on the server too, best effort: the
         // bearer is discarded locally either way.
         if forgotten.pairedWithServer, let token = try? Keychain.token(for: id) {
             let client = CompanionClient(connection: forgotten, token: token)
             Task.detached { try? await client.logout() }
         }
-        if wasActive { stopActiveRuntime() }
+        if wasActive {
+            NotificationCoordinator.shared.removeBriefing()
+            stopActiveRuntime()
+        }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         Keychain.remove(id)
         registry.remove(id: id)
@@ -809,6 +854,7 @@ final class Session: ObservableObject {
     }
 
     private func clearActiveConnection() {
+        workspace.reset()
         resetCredentialEntry()
         streamResume = StreamResume()
         streamTask?.cancel()
@@ -836,6 +882,8 @@ final class Session: ObservableObject {
 
     private func configureActiveConnection(_ saved: Connection, token stored: String) {
         connection = saved
+        PhonePush.shared.activate(saved.id)
+        workspace.activate(saved.id, session: self)
         token = stored
         // New connections honor the desktop's transport policy. Automatic
         // walking is credential-safe: protected routes stay protected, while
@@ -847,6 +895,8 @@ final class Session: ObservableObject {
     }
 
     private func stopActiveRuntime() {
+        workspace.reset()
+        review = nil
         leavingComputer.send()
         resetCredentialEntry()
         runtimeGeneration += 1
@@ -884,6 +934,7 @@ final class Session: ObservableObject {
 
     /// Called when the app comes to the front, and once at launch.
     func connect() {
+        backgroundCall = false
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
         // app is on screen, so the phone is in someone's hand and unlocked.
@@ -969,6 +1020,14 @@ final class Session: ObservableObject {
         credentialEntryResetGeneration &+= 1
     }
 
+    private(set) var backgroundCall = false
+
+    func resetForBackgroundCall() {
+        backgroundCall = true
+        resetCredentialEntry()
+        savingPower = true
+    }
+
     private var lingerTask: UIBackgroundTaskIdentifier = .invalid
     private var lingerSleep: Task<Void, Never>?
 
@@ -978,6 +1037,7 @@ final class Session: ObservableObject {
     /// the island. After that, iOS suspends us anyway; disconnect cleanly so
     /// the cursor is written down at a known point.
     func linger() {
+        backgroundCall = false
         guard streamTask != nil, lingerTask == .invalid else { disconnect(); return }
         // A previous request can leave a sleeper behind when iOS refuses the
         // background assertion. Never let it outlive the assertion it belongs
@@ -1046,8 +1106,8 @@ final class Session: ObservableObject {
                     since: streamResume.cursor(resuming: state.cursor),
                     screens: screenWatchers > 0
                 )
-                let interval = screenWatchers > 0 ? Self.screenBatchNanoseconds : Self.chatBatchNanoseconds
-                for try await batch in eventBatches(events, intervalNanoseconds: interval) {
+                adjustCadence()
+                for try await batch in eventBatches(events, cadence: cadence) {
                     if Task.isCancelled { return }
 
                     if let first = batch.first, case let .hello(cursor, resumed) = first.frame {
@@ -1063,6 +1123,8 @@ final class Session: ObservableObject {
                             state.resetCursor(cursor)
                         }
                         status = .live
+                        PhonePush.shared.sync()
+                        workspace.resume()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -1120,13 +1182,16 @@ final class Session: ObservableObject {
         var updated = state
         updated.applyBatch(batch)
         state = updated
+        adjustCadence()
         for frame in batch {
             if case let .runtime(event) = frame.frame,
                ["turn.completed", "runtime.error", "request.opened", "request.resolved", "item.completed"].contains(event.type) {
                 activityUpdates.send(event.threadId)
             }
             if case let .notify(notification) = frame.frame {
-                NotificationCoordinator.shared.deliver(notification, sequence: frame.seq)
+                if let id = connection?.id, !PhonePush.shared.handlesInBackground(notification) {
+                    NotificationCoordinator.shared.deliver(notification, sequence: frame.seq, pairing: PhonePush.tag(id))
+                }
             }
         }
         NotificationCoordinator.shared.setBadge(state.unreadCount)
@@ -1421,7 +1486,7 @@ final class Session: ObservableObject {
     /// The harness's answer to a send, when it held the message instead of
     /// delivering it. This is wire state, not optimism: the row exists
     /// because the computer said it does, identified by its queueId.
-    private func rememberQueuedSend(from receipt: SendReceipt?, text: String) {
+    func rememberQueuedSend(from receipt: SendReceipt?, text: String) {
         guard let receipt, receipt.queued == true,
               let queueId = receipt.queueId, let threadId = receipt.threadId
         else { return }
@@ -1659,17 +1724,30 @@ final class Session: ObservableObject {
         try? FileManager.default.removeItem(at: root)
     }
 
-    func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = true) async {
+    func revokeGrant(bot: Bot, key: String) async {
+        guard let client, await verifyOwner("Revoke a remembered tool for " + bot.name) else { return }
+        do {
+            let updated = try await client.revokeToolGrant(botID: bot.id, key: key)
+            guard connection?.id == client.connection.id else { return }
+            state.apply(.bot(updated))
+            workspace.change { $0.record("Revoked tool · " + bot.id) }
+        } catch { actionError = error.localizedDescription }
+    }
+
+    func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = true, saveTool: Bool = false) async {
         guard let requestId = card.requestId else { return }
-        if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
-            await alwaysAllow(bot: bot, card: card)
+        var savedGrant = false
+        if saveTool || (rememberingPermission && card.shouldRememberPermission(for: choice)), case let .bot(bot) = chat {
+            guard await alwaysAllow(bot: bot, card: card) else { return }
+            savedGrant = true
         }
         await answer(
             threadId: chat.threadId,
             requestId: requestId,
             choice: choice,
             isPermission: card.isPermission,
-            reviewedSha256: card.skillRequest?.reviewedSha256
+            reviewedSha256: card.skillRequest?.reviewedSha256,
+            savedGrant: savedGrant
         )
     }
 
@@ -1805,6 +1883,7 @@ final class Session: ObservableObject {
     /// same HPKE envelope; the desktop derives its idempotency key from these
     /// bytes, so a lost response cannot cause a second provider save.
     func provideCredential(_ prepared: PreparedPhoneCredential) async throws {
+        guard await verifyOwner("Send this credential") else { throw CancellationError() }
         guard let client, let connection else {
             throw APIError.transport("This computer is offline.")
         }
@@ -1836,19 +1915,27 @@ final class Session: ObservableObject {
         requestId: String,
         choice: String,
         isPermission: Bool,
-        reviewedSha256: String? = nil
+        reviewedSha256: String? = nil,
+        savedGrant: Bool = false
     ) async {
+        if !savedGrant && isPermission && !OptionCard.isRefusal(choice) {
+            guard await verifyOwner("Approve this request") else { return }
+        }
         await perform {
             // Permission cards answer allow/deny; a question answers with
             // the chosen text. The harness tells them apart by `behavior`.
             let behavior = OptionCard.responseBehavior(for: choice, isPermission: isPermission)
             if behavior != "answer" {
+                let sourceID = $0.connection.id
                 try await $0.respond(
                     threadId: threadId,
                     requestId: requestId,
                     behavior: behavior,
                     reviewedSha256: behavior == "allow" ? reviewedSha256 : nil
                 )
+                if self.connection?.id == sourceID {
+                    self.workspace.change { $0.record("Permission · " + behavior + " · " + threadId) }
+                }
             } else {
                 try await $0.respond(threadId: threadId, requestId: requestId, behavior: "answer", message: choice)
             }
@@ -1893,9 +1980,13 @@ final class Session: ObservableObject {
     /// "Always allow" — the grant key comes from the card, never from
     /// anything derived here, so the phone and the harness cannot disagree
     /// about what was just permitted.
-    func alwaysAllow(bot: Bot, card: OptionCard) async {
-        guard let key = card.allowKey else { return }
-        await perform { try await $0.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId) }
+    @discardableResult
+    func alwaysAllow(bot: Bot, card: OptionCard) async -> Bool {
+        guard let key = card.allowKey, let client, await verifyOwner("Save this permission for " + bot.name) else { return false }
+        do {
+            try await client.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId)
+            return connection?.id == client.connection.id
+        } catch { actionError = error.localizedDescription; return false }
     }
 
     /// Make a new bot. The harness chooses its name, colour and greeting, so
@@ -2266,6 +2357,7 @@ final class Session: ObservableObject {
             return updated
         }
 #endif
+        guard await verifyOwner("Delete this conversation") else { return nil }
         guard let client else { return nil }
         do {
             let updated = try await client.deleteTask(botId: bot.id, threadId: task.threadId)
@@ -2301,6 +2393,7 @@ final class Session: ObservableObject {
 
     @discardableResult
     func deleteTask(_ task: BotTask, for room: Room) async -> Bool {
+        guard await verifyOwner("Delete this room conversation") else { return false }
         guard let client else { return false }
         do { state.apply(.room(try await client.deleteTask(groupId: room.id, threadId: task.threadId))); return true }
         catch { actionError = error.localizedDescription; return false }
@@ -2324,7 +2417,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId)
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, client.connection.id == connection?.id else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
@@ -2666,6 +2759,7 @@ final class Session: ObservableObject {
         let connectionID = connection?.id
         editingTeamMemory = true
         defer { editingTeamMemory = false }
+        guard await verifyOwner("Change shared memory") else { return nil }
         do {
             let entries = try await body(client)
             guard !Task.isCancelled, connection?.id == connectionID,
@@ -2726,6 +2820,7 @@ final class Session: ObservableObject {
     }
 
     func deleteRoutine(_ routine: Routine) async -> Bool {
+        guard await verifyOwner("Delete this routine") else { return false }
         guard let client else { return false }
         do { try await client.deleteRoutine(id: routine.id); return true }
         catch { actionError = error.localizedDescription; return false }

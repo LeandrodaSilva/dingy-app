@@ -25,6 +25,7 @@ struct BotActivityAttributes: ActivityAttributes {
 struct AnswerApprovalIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Answer"
     static var isDiscoverable = false
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
 
     @Parameter(title: "Thread") var threadId: String
     @Parameter(title: "Request") var requestId: String

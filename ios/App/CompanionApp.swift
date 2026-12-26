@@ -16,13 +16,18 @@ struct CompanionApp: App {
     /// and observing it here re-created the root view on every publish —
     /// a second full Home render each time a busy fleet sent a batch. The
     /// views that draw from the session observe it themselves.
+    @UIApplicationDelegateAdaptor(MobileDelegate.self) private var mobileDelegate
     @State private var session = Session()
+    @AppStorage("calls.background") private var backgroundCalls = false
+    @AppStorage("energy.always") private var alwaysSave = false
     @StateObject private var liveCall = LiveCallController.forThisLaunch()
     @Environment(\.scenePhase) private var scenePhase
     @State private var conservePower = Self.shouldConservePower
     @State private var liveActivities = LiveActivityBridge()
     @State private var widgetSync = WidgetSyncBridge.makeAppGroupBridge()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+
+    private static let metrics: Void = DeviceHealth.shared.start()
 
     private static var shouldConservePower: Bool {
         let process = ProcessInfo.processInfo
@@ -33,7 +38,9 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(\.conservePower, conservePower)
+                .environment(\.conservePower, conservePower || alwaysSave)
+                .onValueChange(of: conservePower || alwaysSave, initial: true) { session.savingPower = $0 }
+                .task { _ = Self.metrics }
                 .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
                     .merge(with: NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange))
                     .receive(on: DispatchQueue.main)) { _ in
@@ -67,16 +74,30 @@ struct CompanionApp: App {
                     widgetSync.attach(to: session)
                     liveCall.attach(to: session)
                 }
+                .onReceive(liveCall.$machine) { machine in
+                    guard scenePhase == .background, backgroundCalls else { return }
+                    if case .live = machine.phase { return }
+                    if session.backgroundCall { session.linger() }
+                }
                 .onOpenURL { session.receiveURL($0) }
                 .onValueChange(of: scenePhase) { phase in
-                    // Only a true background hangs up (CompanionCore's rule):
-                    // Control Center and the mic prompt pass through .inactive.
-                    // Hang up *before* linger(): the end request rides the same
-                    // ~25 s background window the stream's cursor write uses.
-                    if LiveCallLifecycle.endsCall(on: phase.liveCallPhase) { liveCall.leaveForeground() }
+                    if phase == .active { PhonePush.shared.away(false) }
+                    if phase == .background {
+                        PhonePush.shared.away(true)
+                        Task { try? await NotificationCoordinator.shared.updateBriefing(session) }
+                    }
+                    if LiveCallLifecycle.endsCall(on: phase.liveCallPhase) {
+                        if case .live = liveCall.machine.phase, !liveCall.machine.isConnecting, backgroundCalls {
+                            session.resetForBackgroundCall()
+                            widgetSync.flush(session.state, connectionID: session.connection?.id)
+                            return
+                        }
+                        liveCall.leaveForeground()
+                    }
                     switch phase {
                     case .active:
                         conservePower = Self.shouldConservePower
+                        session.savingPower = conservePower || alwaysSave
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         session.connect()
                         Task { await session.refreshNotificationAuthorization() }
@@ -165,6 +186,18 @@ struct RootView: View {
             }
         }
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .alert(item: $session.review) { review in
+            Alert(title: Text(review.chat.name), message: Text(review.card.title + "\n" + review.card.subtitle),
+                  primaryButton: .default(Text("Allow once")) {
+                      Task {
+                          guard review.connectionID == session.connection?.id, session.status == .live,
+                                session.state.pendingApprovals.contains(where: {
+                                    $0.threadId == review.chat.threadId && $0.message.card == review.card
+                                }) else { return }
+                          await session.answer(chat: review.chat, card: review.card, choice: review.choice, rememberingPermission: false)
+                      }
+                  }, secondaryButton: .cancel())
+        }
         .onValueChange(of: session.pairingInvite) { invite in
             guard invite != nil else { return }
             hasSeenWelcome = true

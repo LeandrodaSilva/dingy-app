@@ -4,6 +4,7 @@
 // the system renders a snapshot, so it cannot move here, but it changes
 // with every update.
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -16,6 +17,9 @@ struct OpenMausWidgets: WidgetBundle {
         WorkingMonitorWidget()
         if #available(iOS 17.0, *) {
             BotWidget()
+        }
+        if #available(iOS 18.0, *) {
+            NewWorkControl()
         }
     }
 }
@@ -181,5 +185,18 @@ private struct OrbitingFace: View {
                 .frame(width: size + 4, height: size + 4)
             MausFaceStill(color: context.attributes.color, state: MausState(rawValue: context.state.face) ?? .idle, size: size, comets: true, at: Date())
         }
+    }
+}
+
+@available(iOS 18.0, *)
+struct NewWorkControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.leandrodasilva.dingy.newWork") {
+            ControlWidgetButton(action: NewWorkIntent()) {
+                Label("New task", systemImage: "plus.square")
+            }
+        }
+        .displayName("New task")
+        .description("Open the workflow editor.")
     }
 }
