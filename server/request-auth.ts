@@ -325,6 +325,13 @@ export function bearerToken(header: string | string[] | undefined): string | und
   return m?.[1];
 }
 
+/** Firebase Hosting forwards only __session to a Cloud Run rewrite. Trust only the configured site's exact origins. */
+export function firebaseHosting(site: string | undefined) {
+  if (!site) return null;
+  if (!/^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/.test(site)) throw new Error("Invalid OMB_FIREBASE_HOSTING_SITE");
+  return { cookieName: "__session", origins: ["https://" + site + ".web.app", "https://" + site + ".firebaseapp.com"] };
+}
+
 /** Cookies are scoped by host, not port; the environment id stops a reinstalled server reading its predecessor's cookie. */
 export function sessionCookieName(port: number, environmentId: string): string {
   return `omb_session_${port}_${environmentId.replace(/[^a-z0-9]/gi, "").slice(0, 12)}`;

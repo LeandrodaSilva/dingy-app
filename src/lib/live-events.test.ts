@@ -741,3 +741,36 @@ describe("browser transport selection", () => {
     stop();
   });
 });
+
+describe("Firebase Hosting response boundaries", () => {
+  it("resumes on the committed cursor without reporting a network failure", () => {
+    const test = harness();
+    const onError = vi.fn();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onError, since: "web:1", onSnapshotRequired: async () => true }, test.platform);
+    const first = test.sources[0];
+    first.message({ kind: "hello", resumed: true, cursor: "web:4" });
+    first.message({ kind: "config" }, "web:2");
+    first.message({ kind: "ping", rotate: true });
+    expect(test.sources[1].url).toContain("since=web%3A2");
+    expect(onError).not.toHaveBeenCalled();
+    expect(first.close).toHaveBeenCalledOnce();
+    test.setVisible(false);
+    test.sources[1].message({ kind: "ping", rotate: true });
+    expect(test.sources).toHaveLength(2);
+    test.setVisible(true);
+    test.documentTarget.emit("visibilitychange");
+    expect(test.sources).toHaveLength(3);
+    stop();
+  });
+
+  it("waits for a cold snapshot before starting the next batch", async () => {
+    const test = harness();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true }, test.platform);
+    test.sources[0].message({ kind: "hello", resumed: false, cursor: "web:3" });
+    test.sources[0].message({ kind: "ping", rotate: true });
+    expect(test.sources).toHaveLength(1);
+    await Promise.resolve();
+    expect(test.sources[1].url).toContain("since=web%3A3");
+    stop();
+  });
+});

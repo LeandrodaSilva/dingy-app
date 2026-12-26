@@ -58,3 +58,7 @@ chief-*.html
 src/*-preview.tsx
 src/chief-*.tsx
 scripts/testing/*-preview.tsx
+
+gha-creds-*.json
+.firebase
+firebase-debug*.log

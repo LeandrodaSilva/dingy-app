@@ -7,6 +7,9 @@ cd "$(dirname "$0")/../.."
 : "${GCP_PROJECT:?set GCP_PROJECT in deploy/cloudrun/.env}"
 : "${OMB_SIGNIN_EMAILS:?set OMB_SIGNIN_EMAILS in deploy/cloudrun/.env}"
 : "${OMB_FIREBASE_API_KEY:?set OMB_FIREBASE_API_KEY in deploy/cloudrun/.env}"
+if [ -n "${OMB_FIREBASE_HOSTING_SITE:-}" ]; then
+  case "$OMB_FIREBASE_HOSTING_SITE" in *[!a-z0-9-]*) echo "Invalid FIREBASE_HOSTING_SITE" >&2; exit 1 ;; esac
+fi
 REGION=${GCP_REGION:-us-central1}
 SERVICE=${OMB_SERVICE:-omb}
 # In the service's region: Cloud Storage FUSE across regions is slow and its traffic is billed.
@@ -42,7 +45,7 @@ gcloud run deploy "$SERVICE" \
   --port 8080 --allow-unauthenticated \
   --add-volume "name=state,type=cloud-storage,bucket=$BUCKET,mount-options=uid=1001;gid=1001;implicit-dirs" \
   --add-volume-mount "volume=state,mount-path=/mnt/state" \
-  --set-env-vars "^|^OMB_STATE_DIR=/mnt/state|OMB_SIGNIN_EMAILS=$OMB_SIGNIN_EMAILS|OMB_FIREBASE_API_KEY=$OMB_FIREBASE_API_KEY|OMB_FIREBASE_PROJECT_ID=${OMB_FIREBASE_PROJECT_ID:-$GCP_PROJECT}|OMB_SERVER_NAME=${OMB_SERVER_NAME:-MausBot}${URL:+|OMB_PUBLIC_URL=$URL|OMB_WEBHOOK_PUBLIC_URL=$URL}"
+  --set-env-vars "^|^OMB_STATE_DIR=/mnt/state|OMB_SIGNIN_EMAILS=$OMB_SIGNIN_EMAILS|OMB_FIREBASE_API_KEY=$OMB_FIREBASE_API_KEY|OMB_FIREBASE_PROJECT_ID=${OMB_FIREBASE_PROJECT_ID:-$GCP_PROJECT}${OMB_FIREBASE_HOSTING_SITE:+|OMB_FIREBASE_HOSTING_SITE=$OMB_FIREBASE_HOSTING_SITE}|OMB_SERVER_NAME=${OMB_SERVER_NAME:-MausBot}${URL:+|OMB_PUBLIC_URL=$URL|OMB_WEBHOOK_PUBLIC_URL=$URL}"
 
 if [ -z "$URL" ]; then
   URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')

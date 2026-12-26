@@ -1,0 +1,153 @@
+name: Firebase Web
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/firebase-web.yml"
+      - "deploy/firebase/**"
+      - "src/**"
+      - "public/**"
+      - "shared/**"
+      - "packages/**"
+      - "index.html"
+      - "rail.html"
+      - "vite.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/firebase-web.yml"
+      - "deploy/firebase/**"
+      - "src/**"
+      - "public/**"
+      - "shared/**"
+      - "packages/**"
+      - "index.html"
+      - "rail.html"
+      - "vite.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Build only, verify Firebase access, or publish Hosting from main"
+        type: choice
+        options: [build, verify, publish]
+        default: verify
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  FIREBASE_CLI_VERSION: "16.0.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --filter . --frozen-lockfile --ignore-scripts
+      - run: node --test deploy/firebase/*.test.mjs
+      - run: pnpm build:web
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - run: node deploy/firebase/hosting.mjs
+        env:
+          FIREBASE_HOSTING_SITE: demo-dingy
+      - name: Check web routes with the Firebase Hosting emulator
+        run: |
+          npm install --prefix "$RUNNER_TEMP/firebase" --ignore-scripts --no-audit --no-fund "firebase-tools@$FIREBASE_CLI_VERSION"
+          "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:exec --only hosting --project demo-dingy --non-interactive "node deploy/firebase/smoke.mjs --emulator"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dingy-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check deployment selection
+        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'build' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Select main to verify credentials or publish. Other branches can only build."
+          exit 1
+
+  hosting:
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && (vars.FIREBASE_WEB_AUTO_DEPLOY == 'true' || vars.GCP_WIF_PROVIDER != '')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode != 'build'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: firebase-hosting-live
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLISH: ${{ (inputs.mode == 'publish' || (github.event_name == 'push' && vars.FIREBASE_WEB_AUTO_DEPLOY == 'true')) && 'true' || 'false' }}
+      GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      FIREBASE_HOSTING_SITE: ${{ vars.FIREBASE_HOSTING_SITE }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      DEPLOY_SA: ${{ vars.GCP_FIREBASE_DEPLOY_SA || vars.GCP_DEPLOY_SA }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/firebase
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: dingy-web
+          path: dist
+      - name: Check configuration and install Firebase CLI
+        run: |
+          : "${GCP_PROJECT:?Set GCP_PROJECT}"
+          if [[ "$PUBLISH" == true && -z "$FIREBASE_HOSTING_SITE" ]]; then
+            echo "::error::Set FIREBASE_HOSTING_SITE explicitly before publishing. Run verify to identify an existing site."
+            exit 1
+          fi
+          : "${GCP_WIF_PROVIDER:?Set GCP_WIF_PROVIDER}"
+          : "${DEPLOY_SA:?Set GCP_FIREBASE_DEPLOY_SA or GCP_DEPLOY_SA}"
+          npm install --prefix "$RUNNER_TEMP/firebase" --ignore-scripts --no-audit --no-fund "firebase-tools@$FIREBASE_CLI_VERSION"
+          echo "$RUNNER_TEMP/firebase/node_modules/.bin" >> "$GITHUB_PATH"
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: ${{ env.GCP_PROJECT }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+          token_format: access_token
+          create_credentials_file: true
+      - name: Verify site, ADC and Hosting write permission without publishing
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          site=$(node deploy/firebase/check-access.mjs)
+          FIREBASE_HOSTING_SITE="$site" node deploy/firebase/hosting.mjs
+          firebase hosting:sites:get "$site" --project "$GCP_PROJECT" --non-interactive
+          echo "Verified Hosting access for $site." >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$FIREBASE_HOSTING_SITE" ]]; then
+            echo "Set FIREBASE_HOSTING_SITE to $site if this is the intended destination. No release was created." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publish only the web app
+        if: env.PUBLISH == 'true'
+        run: |
+          firebase deploy --only hosting --project "$GCP_PROJECT" --config firebase.json --non-interactive --message "$GITHUB_SHA"
+          node deploy/firebase/smoke.mjs
+          echo "Published https://${FIREBASE_HOSTING_SITE}.web.app" >> "$GITHUB_STEP_SUMMARY"
