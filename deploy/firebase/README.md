@@ -8,7 +8,7 @@ Em **Actions → Firebase Web → Run workflow**, selecione a branch `main`. O w
 | `verify` | Faz o build, valida a identidade Google, o site e as permissões de leitura e publicação. Não cria uma versão no Hosting. É a opção padrão. |
 | `publish` | Repete a verificação, executa `firebase deploy --only hosting` e confere se a página inicial, o login, o painel lateral e o JavaScript publicado correspondem ao artefato. |
 
-Um PR com alterações web executa apenas o build. O workflow da web em `main` publica automaticamente somente quando `FIREBASE_WEB_AUTO_DEPLOY` vale `true`. O deploy preexistente do Cloud Run continua com seu próprio gatilho. A execução manual de **Firebase Web** permite publicar apenas a interface.
+Um PR com alterações web executa apenas o build. Quando o provedor federado está configurado, um push web na `main` verifica o acesso real ao Hosting. O workflow publica automaticamente somente quando `FIREBASE_WEB_AUTO_DEPLOY` vale `true`. O deploy preexistente do Cloud Run continua com seu próprio gatilho. A execução manual de **Firebase Web** permite publicar apenas a interface.
 
 ## Preparação única
 
@@ -24,7 +24,7 @@ Um PR com alterações web executa apenas o build. O workflow da web em `main` p
 | `GCP_REGION` | Região do serviço `omb`. Padrão `us-central1`. Use uma região compatível com os rewrites do Hosting. |
 | `GCP_WIF_PROVIDER` | Nome completo do provedor federado. |
 | `GCP_FIREBASE_DEPLOY_SA` | E-mail da conta dedicada ao Hosting. Se ausente, o workflow usa `GCP_DEPLOY_SA`. |
-| `FIREBASE_HOSTING_SITE` | ID do site existente, sem domínio ou protocolo. Obrigatório para verificar e publicar. |
+| `FIREBASE_HOSTING_SITE` | ID do site existente, sem domínio ou protocolo. Obrigatório para publicar. Para verificação sem essa variável, o CI identifica o site apenas se o projeto tiver exatamente um. A identificação nunca autoriza uma publicação. |
 | `FIREBASE_WEB_AUTO_DEPLOY` | Opcional. Use `true` para publicar alterações web enviadas à `main`. |
 
 ## Dependências em execução

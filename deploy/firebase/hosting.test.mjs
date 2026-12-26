@@ -53,3 +53,22 @@ test("fails closed for incomplete credentials, missing write access or a mismatc
   await assert.rejects(checkAccess(target, async () => Response.json({ permissions: [] })), /firebasehosting.sites.update/);
   await assert.rejects(checkAccess(target, async (_, init) => Response.json(init.body ? JSON.parse(init.body) : { defaultUrl: "https://other.web.app" })), /different site/);
 });
+
+test("verification discovers a single site but publishing requires an explicit destination", async () => {
+  const env = { ...target, FIREBASE_HOSTING_SITE: "" };
+  const request = async (url, init) => {
+    if (init.body) return Response.json(JSON.parse(init.body));
+    if (url.endsWith("/sites")) return Response.json({ sites: [{ name: "projects/42/sites/demo-site" }] });
+    return Response.json({ defaultUrl: "https://demo-site.web.app" });
+  };
+  assert.equal(await checkAccess(env, request), "demo-site");
+  await assert.rejects(checkAccess({ ...env, PUBLISH: "true" }, () => assert.fail()), /explicit/);
+  assert.equal(await checkAccess({ ...target, PUBLISH: "true" }, request), "demo-site");
+});
+
+test("verification refuses empty, ambiguous or incomplete site listings", async () => {
+  for (const listing of [{}, { sites: [{}, {}] }, { sites: [{}], nextPageToken: "more" }]) {
+    await assert.rejects(checkAccess({ ...target, FIREBASE_HOSTING_SITE: "" }, async (_, init) =>
+      Response.json(init.body ? JSON.parse(init.body) : listing)), /No Hosting sites|Multiple sites/);
+  }
+});

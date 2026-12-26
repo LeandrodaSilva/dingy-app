@@ -86,7 +86,7 @@ jobs:
     needs: build
     if: >-
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'push' && vars.FIREBASE_WEB_AUTO_DEPLOY == 'true') ||
+      ((github.event_name == 'push' && (vars.FIREBASE_WEB_AUTO_DEPLOY == 'true' || vars.GCP_WIF_PROVIDER != '')) ||
        (github.event_name == 'workflow_dispatch' && inputs.mode != 'build'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -97,6 +97,7 @@ jobs:
       contents: read
       id-token: write
     env:
+      PUBLISH: ${{ (inputs.mode == 'publish' || (github.event_name == 'push' && vars.FIREBASE_WEB_AUTO_DEPLOY == 'true')) && 'true' || 'false' }}
       GCP_PROJECT: ${{ vars.GCP_PROJECT }}
       GCP_REGION: ${{ vars.GCP_REGION }}
       FIREBASE_HOSTING_SITE: ${{ vars.FIREBASE_HOSTING_SITE }}
@@ -114,13 +115,15 @@ jobs:
         with:
           name: dingy-web
           path: dist
-      - name: Validate Hosting target and web artifact
+      - name: Check configuration and install Firebase CLI
         run: |
           : "${GCP_PROJECT:?Set GCP_PROJECT}"
-          : "${FIREBASE_HOSTING_SITE:?Set FIREBASE_HOSTING_SITE to the existing site ID}"
+          if [[ "$PUBLISH" == true && -z "$FIREBASE_HOSTING_SITE" ]]; then
+            echo "::error::Set FIREBASE_HOSTING_SITE explicitly before publishing. Run verify to identify an existing site."
+            exit 1
+          fi
           : "${GCP_WIF_PROVIDER:?Set GCP_WIF_PROVIDER}"
           : "${DEPLOY_SA:?Set GCP_FIREBASE_DEPLOY_SA or GCP_DEPLOY_SA}"
-          node deploy/firebase/hosting.mjs
           npm install --prefix "$RUNNER_TEMP/firebase" --ignore-scripts --no-audit --no-fund "firebase-tools@$FIREBASE_CLI_VERSION"
           echo "$RUNNER_TEMP/firebase/node_modules/.bin" >> "$GITHUB_PATH"
       - id: auth
@@ -135,10 +138,15 @@ jobs:
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
-          node deploy/firebase/check-access.mjs
-          firebase hosting:sites:get "$FIREBASE_HOSTING_SITE" --project "$GCP_PROJECT" --non-interactive
+          site=$(node deploy/firebase/check-access.mjs)
+          FIREBASE_HOSTING_SITE="$site" node deploy/firebase/hosting.mjs
+          firebase hosting:sites:get "$site" --project "$GCP_PROJECT" --non-interactive
+          echo "Verified Hosting access for $site." >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$FIREBASE_HOSTING_SITE" ]]; then
+            echo "Set FIREBASE_HOSTING_SITE to $site if this is the intended destination. No release was created." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Publish only the web app
-        if: github.event_name == 'push' || inputs.mode == 'publish'
+        if: env.PUBLISH == 'true'
         run: |
           firebase deploy --only hosting --project "$GCP_PROJECT" --config firebase.json --non-interactive --message "$GITHUB_SHA"
           node deploy/firebase/smoke.mjs
