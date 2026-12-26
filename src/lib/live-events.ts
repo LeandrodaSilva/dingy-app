@@ -7,6 +7,7 @@ import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe"
 import { noteTurnEvent } from "@/state/turn-status";
 import { forgetLiveReplies, noteLiveReplyEvent, noteLiveReplyMessage } from "@/state/live-reply";
 
+const firebaseWeb = import.meta.env?.MODE === "firebase";
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
 export const LIVE_EVENTS_RETRY_MIN_MS = 500;
@@ -31,6 +32,7 @@ export interface LiveFrame {
   kind: string;
   cursor?: string;
   resumed?: boolean;
+  rotate?: boolean;
   event?: unknown;
 }
 
@@ -178,7 +180,7 @@ function browserPlatform(overrides: Partial<LiveEventsPlatform>): LiveEventsPlat
       const relay = relayLink();
       if (relay) return relayEventSource(relay, url);
       if (!NativeEventSource) throw new Error("no EventSource");
-      const native = new NativeEventSource(url);
+      const native = new NativeEventSource(firebaseWeb ? url + "&hosting=1" : url);
       const adapter: LiveEventSourceLike = {
         onopen: null,
         onerror: null,
@@ -190,7 +192,7 @@ function browserPlatform(overrides: Partial<LiveEventsPlatform>): LiveEventsPlat
       native.onmessage = (event) => adapter.onmessage?.(event);
       return adapter;
     });
-  const socket = overrides.createWebSocket ?? (!overrides.createEventSource && isDirectWebBrowser() ? websocketEvents : undefined);
+  const socket = overrides.createWebSocket ?? (!firebaseWeb && !overrides.createEventSource && isDirectWebBrowser() ? websocketEvents : undefined);
   if (!socket && !overrides.createEventSource && !NativeEventSource && !relayLink()) return null;
 
   const browserWindow = globalThis.window;
@@ -360,6 +362,13 @@ export function openLiveEvents(
       livePhaseNow = "open";
       handlers.onOpen?.();
     };
+    let rotateAfterSnapshot = false;
+    const rotate = () => {
+      closeSource();
+      const held = holdReason(platform);
+      if (held) livePhaseNow = held;
+      else connect();
+    };
     current.onerror = () => connectionLost(current);
     current.onmessage = (event) => {
       if (stopped || source !== current) return;
@@ -373,6 +382,13 @@ export function openLiveEvents(
       if (isLivePing(frame)) {
         // An open event only proves a handshake; a ping proves the stream stayed usable.
         retryAttempt = 0;
+        if (frame.rotate === true && !sourceIsSocket) {
+          if (pendingSnapshot?.source === current) {
+            rotateAfterSnapshot = true;
+            current.onerror = null;
+            current.close();
+          } else rotate();
+        }
         return;
       }
 
@@ -419,7 +435,8 @@ export function openLiveEvents(
             }
             cursor = pending.newestFrameCursor ?? pending.boundaryCursor;
             pendingSnapshot = null;
-            onScreenWish();
+            if (rotateAfterSnapshot) rotate();
+            else onScreenWish();
           })();
         }
       } else if (event.lastEventId) {

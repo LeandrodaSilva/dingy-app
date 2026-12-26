@@ -156,3 +156,31 @@ it("keeps pinging sockets and streams on the shared heartbeat, closes them once 
     await new Promise<void>(done => server.close(() => done()));
   }
 });
+
+it("ends buffered Hosting batches after the ordered frames with a resume signal", async () => {
+  const upgrades = createUpgrades();
+  const feed = createEventFeed(upgrades, 60_000, () => true);
+  let closed = 0;
+  const server = createServer((req, res) => {
+    feed(req, res, { kind: "loopback", scopes: ["admin", "client"] }, writer => {
+      writer.send("hello", JSON.stringify({ kind: "hello", resumed: true, cursor: "web:2" }));
+      writer.send("config", JSON.stringify({ kind: "config", seq: 2 }), "web:2");
+    }, () => { closed++; }, true);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const response = await fetch("http://127.0.0.1:" + (server.address() as AddressInfo).port + "/api/events?hosting=1", { signal: AbortSignal.timeout(5000) });
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect((await response.text()).split("\n\n")).toEqual([
+      'data: {"kind":"hello","resumed":true,"cursor":"web:2"}',
+      'id: web:2\ndata: {"kind":"config","seq":2}',
+      'data: {"kind":"ping","rotate":true}', "",
+    ]);
+    expect(closed).toBe(1);
+  } finally {
+    upgrades.close();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});

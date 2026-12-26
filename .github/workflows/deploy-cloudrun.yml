@@ -34,5 +34,6 @@ jobs:
           GCP_PROJECT: ${{ vars.GCP_PROJECT }}
           GCP_REGION: ${{ vars.GCP_REGION }}
           OMB_SIGNIN_EMAILS: ${{ secrets.OMB_SIGNIN_EMAILS }}
+          OMB_FIREBASE_HOSTING_SITE: ${{ vars.FIREBASE_HOSTING_SITE }}
           OMB_FIREBASE_API_KEY: ${{ secrets.OMB_FIREBASE_API_KEY }}
         run: sh deploy/cloudrun/deploy.sh

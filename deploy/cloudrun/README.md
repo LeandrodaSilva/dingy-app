@@ -51,3 +51,7 @@ mkdir -p /tmp/omb-state && docker run --rm --name omb-cr -p 8080:8080 \
 ```
 
 `docker stop omb-cr` simula o desligamento; rode de novo e os dados voltam de `/tmp/omb-state`.
+
+## Firebase Hosting
+
+Para publicar só a interface sem reconstruir a imagem, siga o [guia do Firebase Web](../firebase/README.md). O servidor precisa receber o ID do site em `OMB_FIREBASE_HOSTING_SITE` uma vez para reconhecer os cookies e as origens do Hosting.

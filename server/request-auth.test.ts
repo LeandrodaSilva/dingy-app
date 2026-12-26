@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   mausbotMayReach,
   acceptLegacyOrigins,
+  firebaseHosting,
   BROWSER_SIGN_IN,
   clearSessionCookie,
   fromBrowser,
@@ -70,6 +71,23 @@ describe("origin and cookies", () => {
     expect(isSameOrigin(request({ host: "a.example", origin: "http://a.example" }))).toBe(true);
     expect(isSameOrigin(request({ host: "a.example", "x-forwarded-proto": "https", origin: "https://a.example" }))).toBe(true);
     expect(isSameOrigin(request({ host: "a.example", origin: "https://evil.example" }))).toBe(false);
+  });
+  it("only trusts the configured Firebase site and forwards its session through Hosting", () => {
+    expect(firebaseHosting(undefined)).toBeNull();
+    expect(() => firebaseHosting("*.web.app")).toThrow();
+    const hosting = firebaseHosting("dingy-test")!;
+    expect(hosting.cookieName).toBe("__session");
+    acceptLegacyOrigins(hosting.origins);
+    try {
+      for (const origin of ["https://dingy-test.web.app", "https://dingy-test.firebaseapp.com"]) {
+        expect(isSameOrigin(request({ host: "backend.run.app", origin }))).toBe(true);
+      }
+      for (const origin of ["https://other.web.app", "https://dingy-test.web.app.example.org", "http://dingy-test.web.app"]) {
+        expect(isSameOrigin(request({ host: "backend.run.app", origin, "x-forwarded-host": "dingy-test.web.app" }))).toBe(false);
+      }
+    } finally {
+      acceptLegacyOrigins([]);
+    }
   });
   it("parses cookies and names the session cookie per port and environment", () => {
     expect(parseCookies("a=1; omb_session_8799_abc=tok; b = 2")).toEqual(new Map([["a", "1"], ["omb_session_8799_abc", "tok"], ["b", "2"]]));

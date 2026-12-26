@@ -12,16 +12,30 @@ export interface EventWriter {
 export function createEventFeed(upgrades: Upgrades, everyMs: number, sessionLive: (id: string) => boolean) {
   upgrades.route(path => path === "/api/events");
   const sockets = new WebSocketServer({ noServer: true, clientTracking: false, perMessageDeflate: false, maxPayload: 128 });
-  return (req: IncomingMessage, res: ServerResponse, auth: RequestAuth, subscribe: (writer: EventWriter) => void, onClose: () => void): void => {
+  return (req: IncomingMessage, res: ServerResponse, auth: RequestAuth, subscribe: (writer: EventWriter) => void, onClose: () => void, buffered = false): void => {
     const live = () => auth.kind === "loopback" || sessionLive(auth.session.id);
     const pending = upgrades.pending(req);
     if (!pending) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
-      const close = openSseHeartbeat(res, { everyMs, live, onClose });
+      // Firebase Hosting buffers dynamic responses and times out after 60 s. End each batch explicitly so the
+      // next request can resume from the last delivered event, including across a Cloud Run revision change.
+      let deadline: NodeJS.Timeout | undefined;
+      let flushing = false;
+      const close = openSseHeartbeat(res, { everyMs, live, onClose: () => { clearTimeout(deadline); onClose(); } });
+      const rotate = () => {
+        if (!res.destroyed && !res.writableEnded && live()) res.write('data: {"kind":"ping","rotate":true}\n\n');
+        close();
+      };
+      if (buffered) deadline = setTimeout(rotate, 15_000);
       const sink = { res, close, abort: close.abort, backpressured: false };
       req.socket.setTimeout(0);
       res.once("close", close);
       subscribe({ close, send(kind, json, id) {
+        if (buffered && !flushing && (kind !== "hello" || !JSON.parse(json).resumed)) {
+          flushing = true;
+          clearTimeout(deadline);
+          deadline = setTimeout(rotate, 200);
+        }
         if (deliverSseFrame(sink, kind, `${id === undefined ? "" : `id: ${id}\n`}data: ${json}\n\n`) !== "disconnected") return true;
         close.abort();
         return false;

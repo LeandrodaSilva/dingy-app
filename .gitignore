@@ -47,3 +47,8 @@ deploy/podman/.env
 deploy/podman/.env.*
 !deploy/podman/.env.example
 /.env
+
+/firebase.json
+/.firebase/
+/firebase-debug*.log
+/gha-creds-*.json
