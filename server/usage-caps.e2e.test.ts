@@ -116,6 +116,15 @@ it("stops unattended work at a reached cap with one line each and one notice, ke
   expect(refusedInRoom).toHaveLength(1);
   expect(refusedInRoom[0].tool.name).toContain("Scout’s daily usage cap ($0.01) is reached");
 
+  const model = (await ok("GET", "/api/bots")).bots.find((bot: any) => bot.id === scout.id).modelSelection.model;
+  const models = { [model]: { dailyTokens: 1 } };
+  expect((await ok("PUT", "/api/usage/caps", { stops: "everything", models })).models).toEqual(models);
+  expect((await ok("PUT", "/api/usage/caps", { stops: "everything", bots: {} })).models).toEqual(models);
+  const blocked = await call("POST", `/api/bots/${scout.id}/messages`, { text: "Model limit", threadId: scout.activeTaskId, sendId: randomUUID() });
+  expect([blocked.status, blocked.body.code]).toEqual([409, "spend_cap"]);
+  expect(blocked.body.error).toContain("Model budget reached");
+  await ok("PUT", "/api/usage/caps", { models: {} });
+
   // Raising the cap is all it takes: the next call is answered.
   await ok("PUT", "/api/usage/caps", { bots: { [scout.id]: { dailyUsd: 5 } } });
   const resumed = await outside(api.url, api.key, "Back?");

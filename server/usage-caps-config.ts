@@ -20,6 +20,7 @@ export const usageCapsSchema = z.object({
   /** Caps on everything this server's bots use together. */
   server: limitsSchema.optional(),
   /** Caps on one bot, by bot id. */
+  models: z.record(z.string().trim().min(1).max(256), limitsSchema).optional(),
   bots: z.record(z.string().min(1).max(128), limitsSchema).optional(),
 }).strict();
 

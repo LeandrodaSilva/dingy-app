@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { removeTempDir } from "./testing/cleanup.ts";
-import { capsFromEnv, capStates, capTokens, effectiveCaps, noteUsage, periodEnd, personWaiting, personWaitingInRoom, reachedCap, resetUsageTotalsForTests, usageCapsSchema, usageTotals, type ThreadStanding } from "./usage-caps.ts";
+import { modelCap, capsFromEnv, capStates, capTokens, effectiveCaps, noteUsage, periodEnd, personWaiting, personWaitingInRoom, reachedCap, resetUsageTotalsForTests, usageCapsSchema, usageTotals, type ThreadStanding } from "./usage-caps.ts";
 import { appendUsage, flushUsageLedger, usageFileFor } from "./usage-ledger.ts";
 
 const NO_ENV = {};
@@ -18,6 +18,19 @@ describe("what has been used", () => {
   const now = new Date("2026-09-15T12:00:00Z");
   beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "omb-caps-")); resetUsageTotalsForTests(); });
   afterEach(async () => { await removeTempDir(dataDir); });
+
+  it("sums a model across bots, observes personal exemptions and rolls at UTC midnight", async () => {
+    const caps = { models: { m: { dailyTokens: 3000 } } };
+    appendUsage(dataDir, row("2026-09-15T00:00:00.000Z", "a", 1));
+    appendUsage(dataDir, row("2026-09-15T00:01:00.000Z", "b", 1));
+    await flushUsageLedger(dataDir);
+    const reset = Date.parse("2026-09-16T00:00:00Z");
+    expect(modelCap(caps, dataDir, "m", false, now, NO_ENV)).toBe(reset);
+    expect(modelCap(caps, dataDir, "other", false, now, NO_ENV)).toBeNull();
+    expect(modelCap(caps, dataDir, "m", true, now, NO_ENV)).toBeNull();
+    expect(modelCap(caps, dataDir, "m", true, now, { OMB_USAGE_CAP_STOPS: "everything" })).toBe(reset);
+    expect(modelCap(caps, dataDir, "m", false, new Date(reset), NO_ENV)).toBeNull();
+  });
 
   it("adds up the UTC day and month for the server and for each bot, in dollars and in fresh tokens", async () => {
     appendUsage(dataDir, row("2026-08-31T23:59:59.000Z", "a", 9));
