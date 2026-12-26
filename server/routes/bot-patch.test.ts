@@ -483,6 +483,15 @@ describe("PATCH /api/bots/:id liveVoice", () => {
 });
 
 describe("PATCH /api/bots/:id alwaysAllow", () => {
+  it("revokes only the named key, without restoring stale grants", async () => {
+    const { store, bot, patch } = fixture();
+    await patch(bot.id, { alwaysAllow: ["one", "two"] });
+    expect((await patch(bot.id, { revokeAlwaysAllow: "one" }, { headers: { "x-openmausbot-companion": "1" } })).status).toBe(403);
+    expect((await patch(bot.id, { revokeAlwaysAllow: "one", alwaysAllow: ["three"] })).status).toBe(400);
+    expect((await patch(bot.id, { revokeAlwaysAllow: "one" })).status).toBe(200);
+    expect(store.bot(bot.id)?.alwaysAllow).toEqual(["two"]);
+  });
+
   it("stores the list once each, and refuses a list over the limit instead of cutting it", async () => {
     const { store, bot, patch } = fixture();
     const keys = Array.from({ length: 200 }, (_, i) => `tool_${i}`);

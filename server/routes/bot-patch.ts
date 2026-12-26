@@ -699,6 +699,13 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         patch.visibility = parsed.visibility;
         if (deps.team) patch.access = accessFromVisibility(parsed.visibility);
       }
+      if (body.revokeAlwaysAllow !== undefined) {
+        if (!auth.scopes.includes("admin") || pairedDevice) return json(res, 403, { error: "Owner access required." });
+        if (Object.keys(body).length !== 1 || typeof body.revokeAlwaysAllow !== "string" || !body.revokeAlwaysAllow) {
+          return json(res, 400, { error: "Send one tool key to revoke." });
+        }
+        patch.alwaysAllow = (existingBot?.alwaysAllow ?? []).filter((key) => key !== body.revokeAlwaysAllow);
+      }
       if (body.alwaysAllow !== undefined) {
         if (!Array.isArray(body.alwaysAllow) || body.alwaysAllow.some((t: unknown) => typeof t !== "string")) {
           return json(res, 400, { error: "alwaysAllow must be a list of tool keys" });

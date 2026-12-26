@@ -260,6 +260,18 @@ describe("registering a phone", () => {
 });
 
 describe("offering a notify frame", () => {
+  it("only sends generic failures to opted-in devices with access", async () => {
+    const { push, relay } = harness();
+    await push.register(PHONE, { platform: "apns", token: APNS, failures: true });
+    await push.register(OTHER, { platform: "apns", token: APNS_2 });
+    push.offer({ notification: notification({ kind: "turn-failed" }), seq: 1 }, () => false);
+    push.offer({ notification: { ...notification({ kind: "routine-failed" }), body: "private detail" }, seq: 2 }, everyone);
+    await push.flush();
+    expect(relay.sends()).toHaveLength(1);
+    expect(relay.sends()[0]!.body).toMatchObject({ token: APNS, notification: { kind: "routine-failed", title: "Scout needs attention" } });
+    expect(JSON.stringify(relay.sends())).not.toContain("private detail");
+  });
+
   it("sends no routine report to a phone that turned them off, while its chat replies and other phones still get theirs", async () => {
     const { push, relay } = harness();
     const routineReport = (threadId: string, seq: number) => push.offer({ notification: notification({ kind: "done", routine: true, threadId }), seq }, everyone);
