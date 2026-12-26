@@ -107,7 +107,7 @@ public func eventStream(
     request: URLRequest,
     session: URLSession = .shared
 ) -> AsyncThrowingStream<StreamFrame, Error> {
-    AsyncThrowingStream { continuation in
+    AsyncThrowingStream(bufferingPolicy: .bufferingOldest(8)) { continuation in
         let task = Task {
             do {
                 let (bytes, response) = try await session.bytes(for: request)
@@ -118,6 +118,8 @@ public func eventStream(
                 var parser = SSEParser()
                 let decoder = JSONDecoder()
                 var line = [UInt8]()
+                var eventBytes = 0
+                var awaitingHello = true
 
                 // Split on newlines by hand rather than using `bytes.lines`.
                 //
@@ -146,29 +148,20 @@ public func eventStream(
                 // file exists to get right — so it stays as it is until there
                 // is a Mac to prove the replacement on.
                 for try await byte in bytes {
+                    eventBytes += 1
+                    guard eventBytes <= 8 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
                     guard byte == 0x0A else {
                         line.append(byte)
                         continue
                     }
                     // \r\n is legal; the parser tolerates a stray \r too
                     if line.last == 0x0D { line.removeLast() }
+                    if line.isEmpty { eventBytes = 0 }
                     let text = String(decoding: line, as: UTF8.self)
-                    line.removeAll(keepingCapacity: true)
+                    line.removeAll(keepingCapacity: line.count < 256 * 1024)
 
                     guard let event = parser.line(text) else { continue }
                     guard let data = event.data.data(using: .utf8) else { continue }
-                    // A frame we cannot decode is one frame lost, not a dead
-                    // stream: `Frame` already absorbs unknown kinds, so this
-                    // only catches genuinely malformed JSON.
-                    //
-                    // `hello` is the exception that makes the silence
-                    // dangerous. `Session` leaves `.connecting` and hydrates
-                    // only when a hello arrives, and `Frame.init(from:)`
-                    // requires its `cursor` — so a hello missing that field
-                    // throws, is dropped here, and the app waits forever on a
-                    // stream that is open and healthy, with nothing anywhere
-                    // saying why. Naming the kind costs one line and turns
-                    // that into something a console can answer.
                     guard let frame = try? decoder.decode(StreamFrame.self, from: data) else {
                         var kind = "unknown"
                         if let object = try? JSONSerialization.jsonObject(with: data),
@@ -176,10 +169,17 @@ public func eventStream(
                            let named = fields["kind"] as? String {
                             kind = named
                         }
+                        if awaitingHello || kind == "hello" { throw URLError(.cannotParseResponse) }
                         log.error("dropped an undecodable frame (kind: \(kind, privacy: .public))")
                         continue
                     }
-                    continuation.yield(frame)
+                    if awaitingHello {
+                        guard case let .hello(cursor, _) = frame.frame, !cursor.isEmpty else {
+                            throw URLError(.cannotParseResponse)
+                        }
+                        awaitingHello = false
+                    }
+                    try await continuation.enqueueInOrder(frame)
                 }
                 continuation.finish()
             } catch {

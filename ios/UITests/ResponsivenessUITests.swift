@@ -22,6 +22,18 @@ final class ResponsivenessUITests: XCTestCase {
     private static let rowRedrawBudget = 50
 
     @MainActor
+    func testOperationsOpensWorkflowEditorDuringBusyFleet() {
+        let app = launchBusyFleet()
+        let open = app.buttons["operations-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let dashboard = app.navigationBars["Operations"]
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 10))
+        dashboard.buttons["New task"].tap()
+        XCTAssertTrue(app.textFields["Task title"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testShortChatTypingAndThreadSwitchingDuringBusyFleet() {
         let app = launchBusyFleet()
         let threads = app.buttons["threads-toggle.preview-pepper"]

@@ -404,6 +404,7 @@ struct WalkieAgentRow: View, Equatable {
 struct WalkieStatusMark: View {
     let status: WalkieAgent.Status
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.conservePower) private var conservePower
     @State private var turning = false
 
     var body: some View {
@@ -417,8 +418,8 @@ struct WalkieStatusMark: View {
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
                     .frame(width: 14, height: 14)
                     .rotationEffect(.degrees(turning ? 360 : 0))
-                    .onAppear {
-                        guard !reduceMotion else { return }
+                    .onValueChange(of: reduceMotion || conservePower, initial: true) { paused in
+                        if paused { turning = false; return }
                         withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { turning = true }
                     }
             case .done:
@@ -476,9 +477,10 @@ struct WalkieKey: View {
 struct WalkieWave: View {
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.conservePower) private var conservePower
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || reduceMotion || conservePower)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { bar in

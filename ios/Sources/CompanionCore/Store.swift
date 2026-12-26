@@ -487,15 +487,28 @@ public struct CompanionState: Sendable {
 
     /// Fold a UI delivery atomically, including the cursor. Publishing a
     /// local copy once avoids invalidating every view twice for every token.
-    public mutating func applyBatch(_ frames: [StreamFrame]) {
-        for frame in frames {
-            apply(frame)
+    /// Returns only unseen frames, so replay also skips notification side effects.
+    @discardableResult
+    public mutating func applyBatch(_ frames: [StreamFrame]) -> [StreamFrame] {
+        var latest = cursor.flatMap { value in
+            value.lastIndex(of: ":").flatMap { Int(value[value.index(after: $0)...]) }
         }
-        // Once per delivery, to the last frame that carried a seq — where
-        // advancing frame by frame would have left it. Nothing in the fold
-        // reads the cursor, so the positions in between were never seen;
-        // building them cost two strings a frame.
-        advance(to: frames.last(where: { $0.seq != nil })?.seq)
+        var accepted: [StreamFrame]?
+        var advanced = false
+        for (index, frame) in frames.enumerated() {
+            if let seq = frame.seq {
+                if let latest, seq <= latest {
+                    if accepted == nil { accepted = Array(frames.prefix(index)) }
+                    continue
+                }
+                latest = seq
+                advanced = true
+            }
+            apply(frame)
+            accepted?.append(frame)
+        }
+        if advanced { advance(to: latest) }
+        return accepted ?? frames
     }
 
     public mutating func apply(_ frame: Frame) {
@@ -724,7 +737,7 @@ public struct CompanionState: Sendable {
                 // is better than showing thinking as if it were the answer
                 break
             }
-        case "turn.completed", "turn.failed", "turn.aborted":
+        case "turn.completed", "turn.failed", "turn.aborted", "runtime.error":
             clearStream(event.threadId)
         default:
             break

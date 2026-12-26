@@ -12354,6 +12354,1146 @@
           }
         }
       }
+    },
+    "Operations": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Central de operações"
+          }
+        }
+      }
+    },
+    "Task title": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título da tarefa"
+          }
+        }
+      }
+    },
+    "Daily briefing": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumo do dia"
+          }
+        }
+      }
+    },
+    "Offline · last known status": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline · último estado conhecido"
+          }
+        }
+      }
+    },
+    "Agents working": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes em execução"
+          }
+        }
+      }
+    },
+    "Board tasks completed today": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefas do quadro concluídas hoje"
+          }
+        }
+      }
+    },
+    "Awaiting approval": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando aprovação"
+          }
+        }
+      }
+    },
+    "Agents and activity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes e atividades"
+          }
+        }
+      }
+    },
+    "Agents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        }
+      }
+    },
+    "Daily reminder at 9 AM": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrete diário às 9h"
+          }
+        }
+      }
+    },
+    "Allow notifications to receive a daily reminder.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permita notificações para receber o lembrete diário."
+          }
+        }
+      }
+    },
+    "Board": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quadro"
+          }
+        }
+      }
+    },
+    "Undo last move": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfazer última movimentação"
+          }
+        }
+      }
+    },
+    "Projects and permissions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projetos e permissões"
+          }
+        }
+      }
+    },
+    "New project": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novo projeto"
+          }
+        }
+      }
+    },
+    "On this iPhone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neste iPhone"
+          }
+        }
+      }
+    },
+    "Outbox and offline chats (%lld)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila de envio e conversas offline (%lld)"
+          }
+        }
+      }
+    },
+    "Action history": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Histórico de ações"
+          }
+        }
+      }
+    },
+    "Remembered tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas autorizadas"
+          }
+        }
+      }
+    },
+    "Approval mode": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo de aprovação"
+          }
+        }
+      }
+    },
+    "No remembered tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma ferramenta autorizada"
+          }
+        }
+      }
+    },
+    "Revoke %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar %@"
+          }
+        }
+      }
+    },
+    "Spending limits": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites de gastos"
+          }
+        }
+      }
+    },
+    "Other sessions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras sessões"
+          }
+        }
+      }
+    },
+    "Device health": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnóstico do aparelho"
+          }
+        }
+      }
+    },
+    "Queue text while offline": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enfileirar mensagens de texto offline"
+          }
+        }
+      }
+    },
+    "Outbox": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila de envio"
+          }
+        }
+      }
+    },
+    "Queued messages send automatically on reconnect. Removing one cannot recall a message already received by the server. See Action history for confirmations.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As mensagens serão enviadas ao reconectar. Remover da fila não cancela o que já chegou ao servidor. Consulte o histórico de ações para ver as confirmações."
+          }
+        }
+      }
+    },
+    "Keep recent chats offline": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar conversas recentes offline"
+          }
+        }
+      }
+    },
+    "Offline reading": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leitura offline"
+          }
+        }
+      }
+    },
+    "Up to 30 recent text excerpts in each of 20 chats you leave. Available for 24 hours. Text can include private information.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até 30 trechos de texto de cada uma das 20 últimas conversas abertas. Disponíveis por 24 horas. Podem conter informações privadas."
+          }
+        }
+      }
+    },
+    "Saved drafts": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rascunhos salvos"
+          }
+        }
+      }
+    },
+    "Project name": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do projeto"
+          }
+        }
+      }
+    },
+    "Shared project notes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas compartilhadas do projeto"
+          }
+        }
+      }
+    },
+    "Notes stay on this phone until you send a step to an agent with access. Previously sent text stays in its conversation.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notas ficam neste iPhone até você enviar uma etapa a um agente autorizado. O texto já enviado permanece na conversa."
+          }
+        }
+      }
+    },
+    "Assign steps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atribuir etapas"
+          }
+        }
+      }
+    },
+    "Include project notes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir notas do projeto"
+          }
+        }
+      }
+    },
+    "Receive previous output": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receber resultado anterior"
+          }
+        }
+      }
+    },
+    "Workflow permissions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissões do fluxo"
+          }
+        }
+      }
+    },
+    "Choose which agents can receive workflow prompts. Their computer and tool access is managed separately on the server.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha quais agentes podem receber instruções do fluxo. O servidor gerencia separadamente o acesso ao computador e às ferramentas."
+          }
+        }
+      }
+    },
+    "Save project": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar projeto"
+          }
+        }
+      }
+    },
+    "Project": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projeto"
+          }
+        }
+      }
+    },
+    "Workflow": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fluxo de trabalho"
+          }
+        }
+      }
+    },
+    "Instructions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruções"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        }
+      }
+    },
+    "Only if output contains…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somente se o resultado contiver…"
+          }
+        }
+      }
+    },
+    "Include previous output": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir resultado anterior"
+          }
+        }
+      }
+    },
+    "Add step": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar etapa"
+          }
+        }
+      }
+    },
+    "Allow agents in this project": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorizar agentes neste projeto"
+          }
+        }
+      }
+    },
+    "Add to board": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar ao quadro"
+          }
+        }
+      }
+    },
+    "Latest result": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último resultado"
+          }
+        }
+      }
+    },
+    "Waiting for reply": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando resposta"
+          }
+        }
+      }
+    },
+    "Open conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir conversa"
+          }
+        }
+      }
+    },
+    "Stop tracking": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar de acompanhar"
+          }
+        }
+      }
+    },
+    "The agent may still finish. Retrying could duplicate the work.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O agente ainda pode terminar. Tentar novamente pode duplicar o trabalho."
+          }
+        }
+      }
+    },
+    "Steps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etapas"
+          }
+        }
+      }
+    },
+    "Current model": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo atual"
+          }
+        }
+      }
+    },
+    "Switch this conversation to %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar esta conversa para %@"
+          }
+        }
+      }
+    },
+    "Suggested by task complexity and model family. Prices vary.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugestão pela complexidade da tarefa e família do modelo. Os preços variam."
+          }
+        }
+      }
+    },
+    "Send to %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar para %@"
+          }
+        }
+      }
+    },
+    "No eligible agent is free. Check project permissions and connection.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum agente autorizado está livre. Confira as permissões do projeto e a conexão."
+          }
+        }
+      }
+    },
+    "Stop new work": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear novas execuções"
+          }
+        }
+      }
+    },
+    "Unattended only": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somente automáticas"
+          }
+        }
+      }
+    },
+    "Everything": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas"
+          }
+        }
+      }
+    },
+    "The server environment overrides this choice.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ambiente do servidor tem prioridade sobre esta opção."
+          }
+        }
+      }
+    },
+    "UTC days. Zero means unlimited. Cost is an estimate. Use tokens for models without a price. Running work can exceed a limit.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dia segue o horário UTC. Zero significa sem limite. O custo é estimado. Use tokens para modelos sem preço. Uma tarefa em execução pode ultrapassar o limite."
+          }
+        }
+      }
+    },
+    "Per agent": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agente"
+          }
+        }
+      }
+    },
+    "Per model across agents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por modelo, somando os agentes"
+          }
+        }
+      }
+    },
+    "Save limits": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar limites"
+          }
+        }
+      }
+    },
+    "Reload": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recarregar"
+          }
+        }
+      }
+    },
+    "USD per day": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USD por dia"
+          }
+        }
+      }
+    },
+    "Tokens per day": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens por dia"
+          }
+        }
+      }
+    },
+    "Performance and calls": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desempenho e chamadas"
+          }
+        }
+      }
+    },
+    "Always reduce activity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre reduzir atividade"
+          }
+        }
+      }
+    },
+    "Continue voice calls in background": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar chamadas de voz em segundo plano"
+          }
+        }
+      }
+    },
+    "Alerts when closed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas com o app fechado"
+          }
+        }
+      }
+    },
+    "Thermal state": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado térmico"
+          }
+        }
+      }
+    },
+    "Reduced activity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atividade reduzida"
+          }
+        }
+      }
+    },
+    "Device battery": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bateria do aparelho"
+          }
+        }
+      }
+    },
+    "Period ending": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fim do período"
+          }
+        }
+      }
+    },
+    "CPU time": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo de CPU"
+          }
+        }
+      }
+    },
+    "Peak memory": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pico de memória"
+          }
+        }
+      }
+    },
+    "Waiting for the first daily report from iOS.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando o primeiro relatório diário do iOS."
+          }
+        }
+      }
+    },
+    "Hang reports": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatórios de travamento"
+          }
+        }
+      }
+    },
+    "Crash reports": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatórios de falhas"
+          }
+        }
+      }
+    },
+    "CPU and memory cover the last report. Diagnostic counts accumulate on this device. No report is uploaded.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A CPU e a memória se referem ao último relatório. Os diagnósticos se acumulam neste aparelho. Nenhum relatório é enviado."
+          }
+        }
+      }
+    },
+    "No other sessions found.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma outra sessão encontrada."
+          }
+        }
+      }
+    },
+    "Revoke access": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar acesso"
+          }
+        }
+      }
+    },
+    "Revoke this session?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar esta sessão?"
+          }
+        }
+      }
+    },
+    "Allow once": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir uma vez"
+          }
+        }
+      }
+    },
+    "To do": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fazer"
+          }
+        }
+      }
+    },
+    "In progress": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em andamento"
+          }
+        }
+      }
+    },
+    "New workflow task": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova tarefa no fluxo"
+          }
+        }
+      }
+    },
+    "Open operations": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir central de operações"
+          }
+        }
+      }
+    },
+    "Review agent activity, approvals and today’s board.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira a atividade dos agentes, as aprovações e o quadro de hoje."
+          }
+        }
+      }
+    },
+    "Review and approve": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar e aprovar"
+          }
+        }
+      }
+    },
+    "Automatic assignment": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atribuição automática"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar"
+          }
+        }
+      }
+    },
+    "Next step": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima etapa"
+          }
+        }
+      }
+    },
+    "Review step %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar etapa %lld"
+          }
+        }
+      }
+    },
+    "If output contains “%@”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o resultado contiver “%@”"
+          }
+        }
+      }
+    },
+    "Unconfirmed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem confirmação"
+          }
+        }
+      }
+    },
+    "Waiting for confirmation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando confirmação"
+          }
+        }
+      }
+    },
+    "Now": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora"
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "Warm": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquecido"
+          }
+        }
+      }
+    },
+    "Serious": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muito quente"
+          }
+        }
+      }
+    },
+    "Critical": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crítico"
+          }
+        }
+      }
+    },
+    "Last update %@ · %lld working · %lld approvals · %lld completed that day": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualização de %@ · %lld em execução · %lld aprovações · %lld concluídas naquele dia"
+          }
+        }
+      }
+    },
+    "Pause after this step": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar após esta etapa"
+          }
+        }
+      }
+    },
+    "Run as a sequence": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar em sequência"
+          }
+        }
+      }
+    },
+    "Review recipients and instructions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar destinatários e instruções"
+          }
+        }
+      }
+    },
+    "Runs on this screen while connected. Each step waits for a reply. Forwarding output requires separate review.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona com esta tela aberta e conectada. Cada etapa aguarda uma resposta. O envio de resultados requer revisão separada."
+          }
+        }
+      }
+    },
+    "Run remaining steps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar etapas restantes"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

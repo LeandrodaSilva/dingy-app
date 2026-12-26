@@ -162,6 +162,19 @@ final class EventStreamTests: XCTestCase {
         XCTAssertTrue(resumed)
     }
 
+    func testInvalidHelloFailsBeforeAnyDataIsApplied() async {
+        StreamingStub.chunks = [
+            "data: {\"kind\":\"hello\",\"resumed\":true}\n\n",
+            "data: {\"kind\":\"config\",\"seq\":1}\n\n",
+        ]
+        do {
+            _ = try await collect(limit: 1)
+            XCTFail("A hello without a cursor cannot establish a stream")
+        } catch {
+            XCTAssertEqual((error as? URLError)?.code, .cannotParseResponse)
+        }
+    }
+
     func testReportsAnUnauthorizedStreamRatherThanEndingQuietly() async {
         StreamingStub.status = 401
         StreamingStub.chunks = ["{\"error\":\"pair this device\"}"]

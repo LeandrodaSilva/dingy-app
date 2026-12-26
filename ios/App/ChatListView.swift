@@ -23,6 +23,7 @@ struct ChatListView: View {
     @State private var searching = false
     @State private var searchOpen = false
     @State private var showingUpdates = false
+    @ObservedObject private var operations = OperationRouter.shared
     @State private var showingCalendar = false
     @State private var showingWalkie = false
     @State private var showingNewGroup = false
@@ -179,6 +180,11 @@ struct ChatListView: View {
                 }
             }
 #endif
+            .sheet(item: $operations.route) { route in
+                OperationsView(start: route)
+                    .environmentObject(session.workspace)
+                    .id(session.connection?.id)
+            }
             .sheet(isPresented: $showingCalendar) {
                 RoutineCalendarView()
                     .environmentObject(session)
@@ -234,16 +240,19 @@ struct ChatListView: View {
 
     // MARK: - Header
 
-    /// The paired computer's profile on the left; the routine calendar and
-    /// settings on the right, and where you are in between. The avatar is
-    /// identity, not a second hidden route to the same screen.
     private var header: some View {
         HStack(alignment: .center) {
-            ProfileAvatar(name: session.connection?.name ?? "You", size: 30)
-                .frame(width: 44, height: 44)
-                .glassCapsule(interactive: false)
-                .accessibilityLabel(session.connection.map { LocalizedStringKey("Connected to \($0.name)") }
-                    ?? "Connected to your computer")
+            Button { operations.route = .dashboard } label: {
+                ProfileAvatar(name: session.connection?.name ?? "You", size: 30)
+                    .frame(width: 44, height: 44)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "chart.bar.fill").font(.caption2)
+                            .padding(3).background(.regularMaterial, in: Circle())
+                    }
+            }
+            .glassCapsule()
+            .accessibilityLabel("Operations")
+            .accessibilityIdentifier("operations-open")
 
             Spacer(minLength: 8)
 

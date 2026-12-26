@@ -139,9 +139,9 @@ struct TranscriptActions: Equatable {
     }
 
     @MainActor
-    func alwaysAllow(_ card: OptionCard) async {
-        guard case let .bot(bot) = liveChat else { return }
-        await session.alwaysAllow(bot: bot, card: card)
+    func alwaysAllow(_ card: OptionCard, choice: String) async {
+        guard let chat = liveChat, case .bot = chat else { return }
+        await session.answer(chat: chat, card: card, choice: choice, saveTool: true)
     }
 
     /// A question only ever answers with text, never allow or deny.

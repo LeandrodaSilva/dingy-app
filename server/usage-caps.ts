@@ -31,10 +31,11 @@ export interface UsageTotals {
   day: string;
   server: Record<CapPeriod, Used>;
   bots: Map<string, Record<CapPeriod, Used>>;
+  models: Map<string, Record<CapPeriod, Used>>;
 }
 
-type Entry = { at: string; botId: string; usd: number; tokens: number };
-type Sums = { server: Record<CapPeriod, Used>; bots: Map<string, Record<CapPeriod, Used>> };
+type Entry = { model?: string; at: string; botId: string; usd: number; tokens: number };
+type Sums = Pick<UsageTotals, "server" | "bots" | "models">;
 /** One month file as far as it was read: running sums for its month and for `day`, and how many bytes they cover. The
  * ledger only grows by whole lines, so a later look reads just what was appended, and only when the file changed. */
 type Read = {
@@ -56,8 +57,8 @@ export function capTokens(row: Pick<UsageRow, "input" | "output" | "cachedInput"
   return Math.max(0, input - Math.min(positive(row.cachedInput), input)) + positive(row.output);
 }
 
-const entryOf = (row: Pick<UsageRow, "at" | "botId" | "costUsd" | "input" | "output" | "cachedInput">): Entry =>
-  ({ at: row.at, botId: row.botId, usd: positive(row.costUsd), tokens: capTokens(row) });
+const entryOf = (row: { model?: string } & Pick<UsageRow, "at" | "botId" | "costUsd" | "input" | "output" | "cachedInput">): Entry =>
+  ({ ...(row.model ? { model: row.model } : {}), at: row.at, botId: row.botId, usd: positive(row.costUsd), tokens: capTokens(row) });
 
 export const dayKey = (now: Date): string => now.toISOString().slice(0, 10);
 export const monthKeyOf = (now: Date): string => now.toISOString().slice(0, 7);
@@ -75,7 +76,13 @@ function addTo(sums: Sums, entry: Entry, month: string, day: string): void {
   if (!entry.at.startsWith(month)) return;
   const bot = sums.bots.get(entry.botId) ?? zero();
   sums.bots.set(entry.botId, bot);
-  for (const used of entry.at.startsWith(day) ? [sums.server.month, bot.month, sums.server.day, bot.day] : [sums.server.month, bot.month]) {
+  const buckets = [sums.server, bot];
+  if (entry.model) {
+    const model = sums.models.get(entry.model) ?? zero();
+    sums.models.set(entry.model, model);
+    buckets.push(model);
+  }
+  for (const bucket of buckets) for (const used of entry.at.startsWith(day) ? [bucket.month, bucket.day] : [bucket.month]) {
     used.usd += entry.usd;
     used.tokens += entry.tokens;
   }
@@ -108,7 +115,7 @@ function statOf(file: string): { size: number; mtimeMs: number } {
 
 /** Reads the month file from the start. */
 function readMonth(dataDir: string, now: Date): Read {
-  const read: Read = { at: now.getTime(), day: dayKey(now), month: monthKeyOf(now), size: 0, mtimeMs: 0, sums: { server: zero(), bots: new Map() }, keys: new Set(), fromMemory: new Set() };
+  const read: Read = { at: now.getTime(), day: dayKey(now), month: monthKeyOf(now), size: 0, mtimeMs: 0, sums: { server: zero(), bots: new Map(), models: new Map() }, keys: new Set(), fromMemory: new Set() };
   const file = usageFileFor(dataDir, now);
   let bytes: Buffer;
   try { bytes = readFileSync(file); } catch { return read; }
@@ -152,6 +159,7 @@ export function usageTotals(dataDir: string, now = new Date()): UsageTotals {
   cache.set(dataDir, read);
   const totals: UsageTotals = {
     month, day, server: { day: { ...read.sums.server.day }, month: { ...read.sums.server.month } },
+    models: new Map([...read.sums.models].map(([id, used]) => [id, { day: { ...used.day }, month: { ...used.month } }])),
     bots: new Map([...read.sums.bots].map(([botId, used]) => [botId, { day: { ...used.day }, month: { ...used.month } }])),
   };
   for (const [key, entry] of unwritten.get(dataDir) ?? []) if (!read.keys.has(key)) addTo(totals, entry, month, day);
@@ -159,7 +167,7 @@ export function usageTotals(dataDir: string, now = new Date()): UsageTotals {
 }
 
 /** Counts a booked row from memory until its append lands, so the next cap check already sees it. */
-export function noteUsage(dataDir: string, row: Pick<UsageRow, "at" | "threadId" | "botId" | "costUsd" | "input" | "output" | "cachedInput">, written: Promise<boolean>): void {
+export function noteUsage(dataDir: string, row: { model?: string } & Pick<UsageRow, "at" | "threadId" | "botId" | "costUsd" | "input" | "output" | "cachedInput">, written: Promise<boolean>): void {
   const entry = entryOf(row);
   if (!entry.usd && !entry.tokens) return;
   const key = usageRowKey(row);
@@ -293,4 +301,18 @@ export function personWaiting(turn: Parameters<typeof directTurnKind>[0] & { ori
  * the API's line, work handed on from outside), or it is a routine's own run that nobody started by hand. */
 export function personWaitingInRoom(run: { personStarted?: boolean } | undefined, routineTrigger: string | undefined): boolean {
   return run?.personStarted !== false && (routineTrigger === undefined || routineTrigger === "manual");
+}
+
+/** Models share a budget across all bots using the exact ledger model identifier. */
+export function modelCap(saved: UsageCapsConfig | undefined, dataDir: string, model: string, person: boolean, now: Date, env: NodeJS.ProcessEnv) {
+  if (!saved?.models || !Object.hasOwn(saved.models, model)) return null;
+  if (person && effectiveCaps(saved, env).stops !== "everything") return null;
+  const used = usageTotals(dataDir, now).models.get(model);
+  if (!used) return null;
+  let reset = 0;
+  for (const { field, period, unit } of CAP_FIELDS) {
+    const limit = saved.models[model]?.[field];
+    if (limit && used[period][unit] >= limit) reset = Math.max(reset, periodEnd(period, now));
+  }
+  return reset || null;
 }

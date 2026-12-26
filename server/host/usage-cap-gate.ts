@@ -8,7 +8,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { codedLine, type RoutineLine, type RoutineLineKey } from "../routine-lines.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import { hostTimeZone } from "../turn-clock.ts";
-import { CAP_FIELDS, capsFromEnv, capStates, effectiveCaps, reachedCap, type CapLimits, type CapState, type CapStops, type UsageCapsConfig } from "../usage-caps.ts";
+import { CAP_FIELDS, capsFromEnv, capStates, effectiveCaps, modelCap, reachedCap, type CapLimits, type CapState, type CapStops, type UsageCapsConfig } from "../usage-caps.ts";
 
 export const USAGE_CAP_CODE = "spend_cap";
 
@@ -20,6 +20,7 @@ export interface UsageCapView {
   /** The saved caps, as `config.json` holds them. */
   server: CapLimits;
   bots: Record<string, CapLimits>;
+  models?: Record<string, CapLimits>;
   /** Fields the environment sets: they win over the saved ones and cannot be changed here. `values` is what it sets. */
   env: { stops: boolean; server: Array<keyof CapLimits>; values: { stops?: CapStops; server: CapLimits } };
   /** Every cap in force with its use now. */
@@ -28,7 +29,7 @@ export interface UsageCapView {
 
 export interface UsageCapGate {
   /** Throws the refusal (409, `spend_cap`) of a turn a reached cap keeps from starting. */
-  assertTurn(botId: string | undefined, personWaiting: boolean, language?: string): void;
+  assertTurn(botId: string | undefined, personWaiting: boolean, language?: string, model?: string): void;
   /** The same refusal as words, or null when the work may start. */
   refusal(botId: string | undefined, personWaiting: boolean, language?: string): string | null;
   /** A scheduled occurrence that will not run: the cause its counted `missed` row is kept under, and that row's line. */
@@ -149,7 +150,9 @@ export function createUsageCapGate(deps: {
       const state = blocking(botId, personWaiting);
       return state ? refusedWords(state, language) : null;
     },
-    assertTurn(botId, personWaiting, language) {
+    assertTurn(botId, personWaiting, language, model) {
+      const resetsAt = model && modelCap(deps.caps(), deps.dataDir, model, personWaiting, now(), env);
+      if (resetsAt) throw Object.assign(new Error(`Model budget reached for ${model}. Resets at ${capResets(resetsAt)}.`), { status: 409, code: USAGE_CAP_CODE, resetsAt });
       const state = blocking(botId, personWaiting);
       if (state) throw Object.assign(new Error(refusedWords(state, language)), { status: 409, code: USAGE_CAP_CODE, resetsAt: state.resetsAt });
     },
@@ -181,6 +184,7 @@ export function createUsageCapGate(deps: {
       const fromEnv = capsFromEnv(env);
       return {
         stops: effectiveCaps(saved, env).stops, savedStops: saved?.stops ?? "unattended", server: saved?.server ?? {}, bots: saved?.bots ?? {},
+        ...(saved?.models ? { models: saved.models } : {}),
         env: { stops: fromEnv.stops !== undefined, server: CAP_FIELDS.map(({ field }) => field).filter((field) => fromEnv.server[field] !== undefined), values: fromEnv },
         caps: capStates(saved, deps.dataDir, now(), env),
       };

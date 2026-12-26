@@ -54,6 +54,8 @@ export type PushKind = (typeof PUSH_KINDS)[number];
 
 /** `PUT /api/push/device`, from the phone. */
 export interface PhonePushRegistration {
+  /** APNs opt-in for generic turn and routine failure alerts. */
+  failures?: boolean;
   platform: PushPlatform;
   token: string;
   /** APNs only: `sandbox` for a development build. */

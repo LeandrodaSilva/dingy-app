@@ -87,7 +87,7 @@ const botChannelsSchema = z.array(z.string().regex(PUSH_ID)).max(PUSH_BOT_CHANNE
 const mutedBotsSchema = z.array(z.string().regex(PUSH_ID)).max(PUSH_MUTED_BOTS_MAX);
 
 export const registrationSchema = z.discriminatedUnion("platform", [
-  z.object({ platform: z.literal("apns"), token: z.string().trim().toLowerCase().regex(APNS_TOKEN), environment: z.enum(["production", "sandbox"]).default("production"), pairing: z.string().regex(PAIRING_TAG).optional(), kinds: kindsSchema.optional(), mutedBots: mutedBotsSchema.optional(), routineReports: z.boolean().optional() }).strict(),
+  z.object({ platform: z.literal("apns"), failures: z.boolean().optional(), token: z.string().trim().toLowerCase().regex(APNS_TOKEN), environment: z.enum(["production", "sandbox"]).default("production"), pairing: z.string().regex(PAIRING_TAG).optional(), kinds: kindsSchema.optional(), mutedBots: mutedBotsSchema.optional(), routineReports: z.boolean().optional() }).strict(),
   z.object({ platform: z.literal("fcm"), token: z.string().trim().regex(FCM_TOKEN), environment: z.literal("production").optional(), pairing: z.string().regex(PAIRING_TAG).optional(), kinds: kindsSchema.optional(), botChannels: botChannelsSchema.optional(), mutedBots: mutedBotsSchema.optional(), routineReports: z.boolean().optional() }).strict(),
 ]);
 
@@ -100,6 +100,7 @@ const storedDevice = z.object({
   kinds: kindsSchema,
   botChannels: botChannelsSchema.optional(),
   mutedBots: mutedBotsSchema.optional(),
+  failures: z.literal(true).optional(),
   routineReports: z.literal(false).optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -323,6 +324,7 @@ export class PhonePush {
       token: input.token,
       environment: input.platform === "apns" ? input.environment ?? "production" : "production",
       ...(input.pairing ? { pairing: input.pairing } : {}),
+      ...(input.platform === "apns" && input.failures ? { failures: true as const } : {}),
       kinds: [...new Set(input.kinds ?? PUSH_KINDS)],
       ...(input.platform === "fcm" && input.botChannels?.length ? { botChannels: [...new Set(input.botChannels)] } : {}),
       ...(input.mutedBots?.length ? { mutedBots: [...new Set(input.mutedBots)] } : {}),
@@ -377,14 +379,21 @@ export class PhonePush {
     try {
       if (!this.devices.length || this.status() !== "on") return;
       const notification = pushableOf(frame.notification);
-      if (!notification || !isPushKind(notification.kind)) return;
-      const push = phonePushNotification(notification, this.options.room(notification));
+      if (!notification) return;
+      const failure = notification.kind === "turn-failed" || notification.kind === "routine-failed";
+      const kind = failure ? "done" : notification.kind;
+      if (!isPushKind(kind)) return;
+      const push = phonePushNotification({ ...notification, kind }, this.options.room(notification));
       if (!push) return;
+      if (failure) {
+        push.kind = notification.kind;
+        push.title = clip(`${push.botName} needs attention`, PUSH_TITLE_MAX);
+      }
       const collapseId = phonePushCollapseId(push.threadId, frame.seq);
       const routine = push.kind === "done" && notification.routine ? { routine: true as const } : {};
       const now = this.now();
       for (const device of this.devices) {
-        if (!device.kinds.includes(notification.kind) || silenced(device, { push, ...routine }) || (this.phonePausedUntil.get(device.key) ?? 0) > now || this.options.live(device.key) || !reaches(device.key)) continue;
+        if ((failure ? !device.failures : !device.kinds.includes(kind)) || silenced(device, { push, ...routine }) || (this.phonePausedUntil.get(device.key) ?? 0) > now || this.options.live(device.key) || !reaches(device.key)) continue;
         const slot = `${device.key}|${push.kind}|${push.threadId}`;
         const waiting = this.outbox.get(slot);
         if (!waiting && now - (this.lastBySlot.get(slot) ?? -Infinity) < PUSH_COALESCE_MS) continue;
@@ -452,12 +461,12 @@ export class PhonePush {
     const device = this.devices.find((candidate) => candidate.key === job.key);
     if (!device || !this.options.enabled()) return "gone";
     // The person switched this alert off on the phone while the push waited.
-    if (silenced(device, job)) return "dropped";
+    if ((!isPushKind(job.push.kind) && !device.failures) || silenced(device, job)) return "dropped";
     if (now - job.queuedAt > PUSH_MAX_AGE_MS) return "stale";
     // The phone connected while this waited: its stream delivers the frame itself.
     if (this.options.live(job.key)) return "live";
     // Near the hour's cap a finished reply gives way, so the asks still get through.
-    if (!this.roomFor(job.key, job.push.kind === "done" ? "other" : "ask", now)) return "dropped";
+    if (!this.roomFor(job.key, (job.push.kind === "done" || !isPushKind(job.push.kind)) ? "other" : "ask", now)) return "dropped";
     const body = {
       v: PHONE_PUSH_WIRE_VERSION,
       token: device.token,

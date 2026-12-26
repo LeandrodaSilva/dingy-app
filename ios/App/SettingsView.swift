@@ -6,6 +6,9 @@ import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var session: Session
+    @AppStorage("calls.background") private var backgroundCalls = false
+    @AppStorage("energy.always") private var alwaysSave = false
+    @ObservedObject private var push = PhonePush.shared
     @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
@@ -19,6 +22,14 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Performance and calls") {
+                if session.pairedWithServer && session.canAdminister && session.phoneCredentialTransportIsProtected {
+                    NavigationLink("Other sessions") { DeviceAccessView() }
+                }
+                NavigationLink("Device health") { DeviceHealthView() }
+                Toggle("Always reduce activity", isOn: $alwaysSave)
+                Toggle("Continue voice calls in background", isOn: $backgroundCalls)
+            }
             Section("Computer") {
                 if let connection = session.connection {
                     NavigationLink {
@@ -61,8 +72,14 @@ struct SettingsView: View {
                     .disabled(enablingNotifications)
                     .accessibilityHint(notificationAccessibilityHint)
                 }
+                if session.connection != nil {
+                    Toggle("Alerts when closed", isOn: Binding(get: { push.enabled }, set: { value in
+                        Task { await push.setEnabled(value) }
+                    }))
+                    .disabled(push.changing || !session.phoneCredentialTransportIsProtected)
+                }
             } footer: {
-                Text("Alerts arrive while OpenMausBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                Text(push.status.isEmpty ? "Closed-app alerts require HTTPS or Tailscale. Apple and the relay receive names and IDs, never chat text." : push.status)
             }
 
             Section {
@@ -353,12 +370,15 @@ struct ConnectedComputersView: View {
         ) {
             Button("Remove from this device", role: .destructive) {
                 guard let pendingRemoval else { return }
-                session.forgetConnection(id: pendingRemoval.id)
+                Task {
+                    guard await session.verifyOwner("Remove this computer and local data") else { return }
+                    session.forgetConnection(id: pendingRemoval.id)
+                }
                 self.pendingRemoval = nil
             }
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
         } message: {
-            Text("This removes the saved connection from this device only.")
+            Text("This removes this connection, drafts, queued messages and projects from this device.")
         }
     }
 }
@@ -488,12 +508,15 @@ struct ConnectionSecurityView: View {
             titleVisibility: .visible
         ) {
             Button("Remove from this device", role: .destructive) {
-                session.signOut()
-                dismiss()
+                Task {
+                    guard await session.verifyOwner("Remove this connection and local data") else { return }
+                    session.signOut()
+                    dismiss()
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open OpenMausBot → Settings → Phone and remove it there.")
+            Text("This removes local drafts, queued messages and projects. For a Mac companion connection, also remove the device in Phone settings on your Mac.")
         }
     }
 
