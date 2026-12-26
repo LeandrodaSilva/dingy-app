@@ -76,7 +76,7 @@ struct SettingsView: View {
                     Toggle("Alerts when closed", isOn: Binding(get: { push.enabled }, set: { value in
                         Task { await push.setEnabled(value) }
                     }))
-                    .disabled(!push.enabled && !session.phoneCredentialTransportIsProtected)
+                    .disabled(push.changing || !session.phoneCredentialTransportIsProtected)
                 }
             } footer: {
                 Text(push.status.isEmpty ? "Closed-app alerts require HTTPS or Tailscale. Apple and the relay receive names and IDs, never chat text." : push.status)

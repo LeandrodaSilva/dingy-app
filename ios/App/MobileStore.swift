@@ -32,6 +32,8 @@ final class MobileStore: ObservableObject {
     @Published private(set) var sending: UUID?
     @Published private(set) var problem: String?
     @Published private(set) var undo: WorkItem?
+    private var writer: WorkspaceWriter<WorkspaceFile>?
+    private var sendTask: Task<Void, Never>?
     private var generation = UUID()
     private(set) var connection: String?
     private var observation: AnyCancellable?
@@ -39,11 +41,33 @@ final class MobileStore: ObservableObject {
     private var lastSnapshot = Date.distantPast
     private weak var session: Session?
 
-    private static func url(_ id: String) -> URL {
+    private static var root: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("DingyLocal", isDirectory: true)
-            .appendingPathComponent(PhonePush.tag(id) + ".json")
     }
+
+    private static func url(_ id: String) -> URL {
+        root.appendingPathComponent(PhonePush.tag(id) + ".json")
+    }
+
+    // A revoked pairing's protected file must never be restored after a locked-device deletion failed.
+    nonisolated private static func finishErase(_ file: URL) throws {
+        let key = "pendingErase." + file.lastPathComponent
+        guard UserDefaults.standard.bool(forKey: key) else { return }
+        do { try FileManager.default.removeItem(at: file) }
+        catch CocoaError.fileNoSuchFile {}
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    func retryErases() {
+        let root = Self.root
+        Self.disk.async {
+            guard let files = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
+            for file in files where file.pathExtension == "json" { try? Self.finishErase(file) }
+        }
+    }
+
+    init() { retryErases() }
 
 #if DEBUG
     func preview() {
@@ -53,6 +77,10 @@ final class MobileStore: ObservableObject {
 #endif
 
     func reset() {
+        sendTask?.cancel()
+        sendTask = nil
+        writer?.flushAndClose()
+        writer = nil
         tracking = false
         observation = nil
         generation = UUID()
@@ -69,7 +97,12 @@ final class MobileStore: ObservableObject {
     func erase(_ id: String) {
         if id == connection { reset() }
         let file = Self.url(id)
-        Self.disk.async { try? FileManager.default.removeItem(at: file) }
+        let key = "pendingErase." + file.lastPathComponent
+        UserDefaults.standard.set(true, forKey: key)
+        Self.disk.async {
+            UserDefaults.standard.set(true, forKey: key)
+            try? Self.finishErase(file)
+        }
     }
 
     func activate(_ id: String, session: Session) {
@@ -78,10 +111,29 @@ final class MobileStore: ObservableObject {
         self.session = session
         let file = Self.url(id)
         let ticket = generation
+        writer = WorkspaceWriter(queue: Self.disk, write: { snapshot in
+            var root = file.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try root.setResourceValues(values)
+            try JSONEncoder().encode(snapshot).write(to: file, options: [.atomic, .completeFileProtection])
+        }, completed: { [weak self] saved in
+            guard let self, self.generation == ticket else { return }
+            self.problem = saved ? nil : "Local changes are in memory only. Unlock and retry."
+            if saved { self.drain() }
+        })
         Self.disk.async {
-            let stored = FileManager.default.fileExists(atPath: file.path)
-                ? try? JSONDecoder().decode(WorkspaceFile.self, from: Data(contentsOf: file))
-                : WorkspaceFile()
+            let stored: WorkspaceFile?
+            do {
+                try Self.finishErase(file)
+                stored = try JSONDecoder().decode(WorkspaceFile.self, from: Data(contentsOf: file))
+            } catch CocoaError.fileReadNoSuchFile {
+                stored = WorkspaceFile()
+            } catch {
+                stored = nil
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, ticket == self.generation else { return }
                 guard var stored else { self.problem = "Local files unavailable. Unlock and reconnect."; return }
@@ -115,37 +167,29 @@ final class MobileStore: ObservableObject {
         persist()
     }
 
-    private func persist(then completion: (() -> Void)? = nil) {
-        guard ready, let connection else { return }
-        let file = Self.url(connection)
-        let snapshot = data
-        let ticket = generation
-        Self.disk.async {
-            do {
-                var root = file.deletingLastPathComponent()
-                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
-                    attributes: [.protectionKey: FileProtectionType.complete])
-                var values = URLResourceValues()
-                values.isExcludedFromBackup = true
-                try root.setResourceValues(values)
-                try JSONEncoder().encode(snapshot).write(to: file, options: [.atomic, .completeFileProtection])
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.generation == ticket else { return }
-                    self.problem = nil
-                    completion?()
-                }
-            } catch {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.generation == ticket else { return }
-                    self.problem = "Local changes are in memory only. Unlock and retry."
-                }
-            }
-        }
+    private func persist() {
+        guard ready else { return }
+        writer?.submit(data)
     }
 
     func draft(_ text: String, thread: String, connectionID: String?) {
         guard connectionID == connection, ready, data.drafts[thread] ?? "" != text else { return }
         change { $0.drafts[thread] = text.isEmpty ? nil : text }
+    }
+
+    func forgetThread(_ thread: String) {
+        guard ready else { return }
+        if let sending, data.outbox.contains(where: { $0.id == sending && $0.thread == thread }) {
+            sendTask?.cancel()
+        }
+        change {
+            $0.drafts[thread] = nil
+            $0.archive.removeAll { $0.id == thread }
+            $0.outbox.removeAll { $0.thread == thread }
+            for index in $0.items.indices where $0.items[index].awaiting?.thread == thread {
+                $0.items[index].awaiting = nil
+            }
+        }
     }
 
     func cache(thread: String, force: Bool = false) {
@@ -185,16 +229,17 @@ final class MobileStore: ObservableObject {
         if let item {
             guard session.status == .live, !session.state.pendingCardThreads.contains(chat.threadId), item.awaiting == nil, let i = data.items.firstIndex(of: item),
                   let project = data.projects.first(where: { $0.id == item.projectID }),
-                  let bot = session.state.bot(forThread: chat.threadId), bot.id == chat.id, !Chat.bot(bot).busy,
+                  let bot = session.state.bot(forThread: chat.threadId), bot.id == chat.id,
+                  entry.reviewedModel == bot.currentTaskModelSelection, !Chat.bot(bot).busy,
                   item.next?.prompt(for: bot, project: project, previous: item.output) == text else { return false }
             undo = nil
             data.items[i].awaiting = PendingStep(id: entry.id, thread: chat.threadId, agent: chat.id)
             data.items[i].lane = .running
         } else if !data.queueEnabled { return false }
-        updateTracking()
-        data.outbox.append(entry)
-        data.record("Queued for " + chat.name)
-        persist { [weak self] in self?.drain() }
+        change {
+            $0.outbox.append(entry)
+            $0.record("Queued for " + chat.name)
+        }
         return true
     }
 
@@ -209,30 +254,39 @@ final class MobileStore: ObservableObject {
 
     func retry(_ entry: OutgoingText) {
         guard let i = data.outbox.firstIndex(of: entry) else { return }
-        data.outbox[i].failed = false
-        resume()
+        change { $0.outbox[i].failed = false }
     }
 
     func resume() {
-        guard ready, let session, session.status == .live else { return }
-        if !data.outbox.isEmpty { persist { [weak self] in self?.drain() } }
+        guard let session, let connection else { return }
+        if problem != nil {
+            if !ready { activate(connection, session: session); return }
+            persist()
+        }
+        guard ready, session.status == .live else { return }
         settle(session.state)
+        drain()
     }
 
     private func drain() {
-        guard sending == nil, let session, let client = session.client, client.connection.id == connection,
-              session.status == .live, let entry = data.outbox.first(where: { !$0.failed }) else { return }
+        guard writer?.isDurable == true, sending == nil, let session, let client = session.client, client.connection.id == connection,
+              session.status == .live, let entry = data.outbox.nextDeliverable else { return }
         let ticket = generation
         sending = entry.id
-        Task {
+        sendTask = Task {
             defer {
                 if ticket == generation {
                     sending = nil
-                    resume()
+                    sendTask = nil
+                    if session.status == .live {
+                        settle(session.state)
+                        if !data.outbox.contains(where: { $0.id == entry.id }) { drain() }
+                    }
                 }
             }
             do {
-                guard ticket == generation, session.status == .live, let destination = entry.destination(in: session.state) else { throw APIError.badURL }
+                guard ticket == generation, session.accepts(client), session.status == .live else { return }
+                guard let destination = entry.destination(in: session.state) else { throw APIError.badURL }
                 if let workID = entry.workID {
                     guard let item = data.items.first(where: { $0.id == workID && $0.awaiting?.id == entry.id }),
                           let project = data.projects.first(where: { $0.id == item.projectID }),
@@ -241,14 +295,16 @@ final class MobileStore: ObservableObject {
                     else { throw APIError.badURL }
                 }
                 let receipt = try await client.send(text: entry.text, to: destination, sendId: entry.id.uuidString)
-                guard ticket == generation else { return }
+                guard ticket == generation, session.accepts(client), data.outbox.contains(entry) else { return }
                 session.rememberQueuedSend(from: receipt, text: entry.text)
                 change {
                     $0.outbox.removeAll { $0.id == entry.id }
                     $0.record((receipt.queued == true ? "Queued by server · " : "Accepted by server · ") + entry.owner)
                 }
+            } catch let error as APIError where error.isUnauthorized {
+                if ticket == generation { session.invalidate(client) }
             } catch {
-                guard ticket == generation, let i = data.outbox.firstIndex(of: entry) else { return }
+                guard ticket == generation, session.accepts(client), let i = data.outbox.firstIndex(of: entry) else { return }
                 change { $0.outbox[i].failed = true; $0.record("Send unconfirmed · " + entry.owner) }
             }
         }
@@ -256,14 +312,20 @@ final class MobileStore: ObservableObject {
 
     private func settle(_ state: CompanionState) {
         guard tracking else { return }
+        let queued = Set(data.outbox.map(\.id))
+        var completed = [(Int, String, String)]()
         for (i, item) in data.items.enumerated() {
-            guard let pending = item.awaiting, !data.outbox.contains(where: { $0.id == pending.id }),
+            guard let pending = item.awaiting, !queued.contains(pending.id),
                   let bot = state.bot(forThread: pending.thread), bot.id == pending.agent,
                   !Chat.bot(bot).busy, !state.pendingCardThreads.contains(pending.thread),
                   let answer = pending.result(in: state.visibleTranscript(forThread: pending.thread)) else { continue }
-            change {
+            completed.append((i, answer, "Finished step \(item.index + 1) · " + bot.name))
+        }
+        guard !completed.isEmpty else { return }
+        change {
+            for (i, answer, event) in completed {
                 $0.items[i].finish(output: answer)
-                $0.record("Finished step \(item.index + 1) · " + bot.name)
+                $0.record(event)
             }
         }
     }

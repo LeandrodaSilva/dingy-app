@@ -125,6 +125,7 @@ public struct OutgoingText: Codable, Identifiable, Sendable, Equatable {
     public let room: Bool
     public let text: String
     public let workID: UUID?
+    public let reviewedModel: ModelSelection?
     public var failed = false
     public init(chat: Chat, text: String, workID: UUID? = nil) {
         if case .room = chat { room = true } else { room = false }
@@ -132,11 +133,19 @@ public struct OutgoingText: Codable, Identifiable, Sendable, Equatable {
         thread = chat.threadId
         self.text = text
         self.workID = workID
+        if case let .bot(bot) = chat, workID != nil {
+            reviewedModel = bot.currentTaskModelSelection
+        } else {
+            reviewedModel = nil
+        }
     }
 
     public func destination(in state: CompanionState) -> MessageDestination? {
         guard let chat = state.chat(forThread: thread), chat.id == owner else { return nil }
-        if case .room = chat { return room ? chat.destination : nil }
+        if case .room = chat { return room && workID == nil ? chat.destination : nil }
+        if workID != nil {
+            guard case let .bot(bot) = chat, reviewedModel == bot.currentTaskModelSelection else { return nil }
+        }
         return room ? nil : chat.destination
     }
 }
@@ -166,4 +175,15 @@ public struct SpendingLimits: Decodable, Sendable, Equatable {
     public var server: [String: Double]
     public var bots: [String: [String: Double]]
     public var models: [String: [String: Double]]?
+}
+
+public extension Array where Element == OutgoingText {
+    var nextDeliverable: OutgoingText? {
+        var blocked = Set<String>()
+        for entry in self {
+            if entry.failed { blocked.insert(entry.thread) }
+            else if !blocked.contains(entry.thread) { return entry }
+        }
+        return nil
+    }
 }

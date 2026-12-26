@@ -13,7 +13,10 @@ struct OperationsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let problem = store.problem { Text(problem).foregroundStyle(.red) }
+                if let problem = store.problem {
+                    Text(problem).foregroundStyle(.red)
+                    Button("Retry") { store.resume() }
+                }
                 if store.ready {
                     summary
                     board
@@ -179,7 +182,7 @@ private struct OfflineView: View {
                     }
                 }
             } header: { Text("Outbox") } footer: {
-                Text("Queued messages send automatically on reconnect. Removing one cannot recall a message already received by the server. See Action history for confirmations.")
+                Text("Queued messages send automatically on reconnect. Retry or remove an unconfirmed message to resume its conversation. Removing one cannot recall a message already received by the server. See Action history for confirmations.")
             }
             Section {
                 Toggle("Keep recent chats offline", isOn: Binding(get: { store.data.cacheEnabled }, set: { value in

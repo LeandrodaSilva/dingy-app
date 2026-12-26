@@ -79,6 +79,10 @@ struct CompanionApp: App {
                     if case .live = machine.phase { return }
                     if session.backgroundCall { session.linger() }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                    session.workspace.retryErases()
+                    session.workspace.resume()
+                }
                 .onOpenURL { session.receiveURL($0) }
                 .onValueChange(of: scenePhase) { phase in
                     if phase == .active { PhonePush.shared.away(false) }
@@ -100,6 +104,7 @@ struct CompanionApp: App {
                         session.savingPower = conservePower || alwaysSave
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         session.connect()
+                        session.workspace.resume()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background:
                         session.linger()
@@ -163,6 +168,7 @@ struct RootView: View {
                 ChatListView()
                 #endif
                 }
+                    .id(session.runtimeGeneration)
                     .onAppear {
                         hasSeenWelcome = true
                         // This is either an existing pairing or a new pairing

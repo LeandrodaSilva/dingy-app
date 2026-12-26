@@ -60,6 +60,14 @@ final class BotModelClientTests: XCTestCase {
         )
     }
 
+    func testPairingIdentitySurvivesRouteChangesButNotTokenReplacement() {
+        var route = client.connection
+        route.host = "localhost"
+        XCTAssertTrue(client.sharesPairing(with: CompanionClient(connection: route, token: "paired-token")))
+        XCTAssertFalse(client.sharesPairing(with: CompanionClient(connection: route, token: "replacement")))
+        XCTAssertFalse(client.sharesPairing(with: nil))
+    }
+
     override func tearDown() {
         session.invalidateAndCancel()
         session = nil
@@ -75,6 +83,7 @@ final class BotModelClientTests: XCTestCase {
         BotModelRequestStub.responseBody = Data(#"{"push":"on","relay":"registered"}"#.utf8)
         let response = try await protected.registerPush(token: String(repeating: "ab", count: 32), sandbox: true, pairing: "test-pairing")
         XCTAssertEqual(response.relay, "registered")
+        XCTAssertTrue(response.failureAlerts)
         XCTAssertEqual(BotModelRequestStub.capturedRequest?.url?.path, "/api/push/device")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
         XCTAssertEqual(body["environment"] as? String, "sandbox")
@@ -83,6 +92,8 @@ final class BotModelClientTests: XCTestCase {
         do { _ = try await protected.spendingLimits(); XCTFail("client scope") } catch APIError.badURL {}
         do { try await protected.revokeSession("other"); XCTFail("client scope") } catch APIError.badURL {}
         do { _ = try await client.registerPush(token: "test", sandbox: true, pairing: "test-pairing"); XCTFail("unprotected route") } catch APIError.badURL {}
+        do { try await client.pushPresence(away: true); XCTFail("unprotected route") } catch APIError.badURL {}
+        do { try await client.unregisterPush(); XCTFail("unprotected route") } catch APIError.badURL {}
         XCTAssertNil(BotModelRequestStub.capturedRequest)
     }
 

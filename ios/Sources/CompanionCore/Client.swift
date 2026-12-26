@@ -640,6 +640,14 @@ public struct CompanionClient: Sendable {
     private let session: URLSession
     private let requestTimeout: TimeInterval
 
+    /// A saved connection ID can be reused after pairing again. Route changes alone keep the same authority.
+    public func sharesPairing(with other: CompanionClient?) -> Bool {
+        guard let other else { return false }
+        return connection.id == other.connection.id &&
+            connection.serverEnvironmentId == other.connection.serverEnvironmentId &&
+            connection.companionDeviceId == other.connection.companionDeviceId && token == other.token
+    }
+
     public init(
         connection: Connection,
         token: String?,
@@ -2114,7 +2122,9 @@ extension CompanionClient {
         ]
         body["failures"] = true
         do {
-            return try await send(try makeRequest("PUT", "/api/push/device", body: body), as: PushResult.self)
+            var result = try await send(try makeRequest("PUT", "/api/push/device", body: body), as: PushResult.self)
+            result.failureAlerts = true
+            return result
         } catch APIError.status(code: 400, message: _) {
             body["failures"] = nil
             return try await send(try makeRequest("PUT", "/api/push/device", body: body), as: PushResult.self)
@@ -2122,10 +2132,12 @@ extension CompanionClient {
     }
 
     public func unregisterPush() async throws {
+        guard connection.activeEndpoint?.protectsCredentials == true else { throw APIError.badURL }
         try await send(try makeRequest("DELETE", "/api/push/device"))
     }
 
     public func pushPresence(away: Bool) async throws {
+        guard connection.activeEndpoint?.protectsCredentials == true else { throw APIError.badURL }
         try await send(try makeRequest("PUT", "/api/push/presence", body: ["away": away]))
     }
 

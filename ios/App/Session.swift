@@ -63,14 +63,25 @@ final class Session: ObservableObject {
     /// sidecar: see `Connection.pairedWithServer`.
     var pairedWithServer: Bool { connection?.pairedWithServer ?? false }
     let workspace = MobileStore()
-    @Published private(set) var status: Status = .unpaired {
-        didSet {
-            if status == .unauthorized, let id = connection?.id {
-                workspace.erase(id)
-                NotificationCoordinator.shared.removeBriefing()
-            }
-        }
+    @Published private(set) var status: Status = .unpaired
+
+    func accepts(_ source: CompanionClient) -> Bool {
+        !Task.isCancelled && source.sharesPairing(with: client)
     }
+
+    private func report(_ error: Error, from source: CompanionClient) {
+        guard accepts(source), !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
+        actionError = error.localizedDescription
+    }
+
+    func invalidate(_ source: CompanionClient) {
+        guard accepts(source) else { return }
+        workspace.erase(source.connection.id)
+        NotificationCoordinator.shared.removeBriefing()
+        stopActiveRuntime()
+        status = .unauthorized
+    }
+
     /// Transient, user-facing failures from an action they just took.
     @Published var review: PermissionReview?
     @Published var actionError: String?
@@ -132,7 +143,7 @@ final class Session: ObservableObject {
     /// can finish after its replacement starts; its cleanup must not clear
     /// the replacement's handle.
     private var streamGeneration = 0
-    private var runtimeGeneration = 0
+    private(set) var runtimeGeneration = 0
     /// Bumped as each Live-call lookup starts. Only the newest one may write
     /// its answer: an older one still out (from before a reconnect, or from
     /// a computer this phone left and came back to) is not newer than it.
@@ -221,8 +232,9 @@ final class Session: ObservableObject {
                 guard let self, let saved = self.connections.first(where: { PhonePush.tag($0.id) == alert.pairing }) else { return }
                 if self.connection?.id != saved.id { self.switchComputer(to: saved.id) }
                 guard self.connection?.id == saved.id else { return }
+                let source = self.client
                 await self.openNotification(alert.target)
-                guard approve, self.connection?.id == saved.id, self.status == .live,
+                guard approve, let source, self.accepts(source), self.status == .live,
                       let chat = self.state.chat(forThread: alert.target.threadId),
                       let pending = self.state.pendingApprovals.first(where: { $0.threadId == chat.threadId }),
                       let card = pending.message.card, card.isPermission, card.skillRequest == nil,
@@ -472,7 +484,7 @@ final class Session: ObservableObject {
             do {
                 for try await batch in eventBatches(events, cadence: self?.cadence) {
                     guard !Task.isCancelled, let self else { return }
-                    self.applyStreamBatch(batch)
+                    _ = self.applyStreamBatch(batch)
                 }
             } catch { /* offline fixture cancellation */ }
         }
@@ -854,29 +866,14 @@ final class Session: ObservableObject {
     }
 
     private func clearActiveConnection() {
-        workspace.reset()
-        resetCredentialEntry()
-        streamResume = StreamResume()
-        streamTask?.cancel()
-        streamTask = nil
-        endpointRefreshTask?.cancel()
-        endpointRefreshTask = nil
-        restorePending = false
-        pendingNotification = nil
+        stopActiveRuntime()
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
             after: .signedOut
         )
         pairingRequested = false
         connection = nil
-        client = nil
-        token = nil
         rotation = CandidateRotation(hosts: [])
-        state = CompanionState()
-        resetAvatarCache()
-        resetAttachmentCache()
-        attachmentSendIDs.removeAll()
-        NotificationCoordinator.shared.setBadge(0)
         status = .unpaired
     }
 
@@ -895,11 +892,18 @@ final class Session: ObservableObject {
     }
 
     private func stopActiveRuntime() {
-        workspace.reset()
-        review = nil
         leavingComputer.send()
+        workspace.reset()
+        PhonePush.shared.deactivate()
+        streamResume = StreamResume()
+        pendingChat = nil
+        notificationChat = nil
+        focusedMessageId = nil
+        actionError = nil
+        review = nil
         resetCredentialEntry()
         runtimeGeneration += 1
+        editingTeamMemory = false
         steeringInstanceIds = []
         streamGeneration += 1
         streamTask?.cancel()
@@ -939,13 +943,17 @@ final class Session: ObservableObject {
         // purpose. Coming to the front is the moment worth retrying on: the
         // app is on screen, so the phone is in someone's hand and unlocked.
         if client == nil, restorePending { restore() }
-        if client != nil, let pendingNotification {
+        if let client, let pendingNotification {
             self.pendingNotification = nil
-            Task { [weak self] in await self?.openNotification(pendingNotification) }
+            Task { [weak self] in
+                guard let self, self.accepts(client) else { return }
+                await self.openNotification(pendingNotification)
+            }
         }
         // back before the grace period ran out: keep the stream, drop the task
         endLinger()
         guard client != nil, streamTask == nil else { return }
+        status = .connecting
         reconnectDelay = 0
         streamGeneration += 1
         let generation = streamGeneration
@@ -1082,7 +1090,7 @@ final class Session: ObservableObject {
                 if Task.isCancelled { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
-                    status = .unauthorized
+                    invalidate(client)
                     return
                 }
             }
@@ -1111,6 +1119,7 @@ final class Session: ObservableObject {
                     if Task.isCancelled { return }
 
                     if let first = batch.first, case let .hello(cursor, resumed) = first.frame {
+                        guard !receivedHello else { throw URLError(.cannotParseResponse) }
                         receivedHello = true
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         // false means the server could not replay the gap —
@@ -1132,15 +1141,17 @@ final class Session: ObservableObject {
                         refreshConnectionMetadata(using: client)
                         continue
                     }
+                    guard receivedHello else { throw StreamClosedBeforeHello() }
                     // A frame after hello is the stream working. Only that
                     // resets the backoff, so hello-then-close slows down.
-                    reconnectDelay = 0
-                    framesAfterHello += batch.count
-                    applyStreamBatch(batch)
+                    let received = applyStreamBatch(batch)
+                    if received > 0 { reconnectDelay = 0 }
+                    framesAfterHello += received
                 }
                 // A live stream that closes reopens on its route. One that
                 // never said hello never connected: report it as a route
                 // failure, so another allowed route gets a turn.
+                guard accepts(client) else { return }
                 if !receivedHello { throw StreamClosedBeforeHello() }
                 streamResume.ended(framesAfterHello: framesAfterHello)
                 // the stream ended without an error — the harness went away
@@ -1148,7 +1159,7 @@ final class Session: ObservableObject {
                 status = .offline("Lost the connection.")
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
-                status = .unauthorized
+                invalidate(client)
                 return
             } catch {
                 // backgrounding cancels the stream on purpose; that is not a
@@ -1156,6 +1167,9 @@ final class Session: ObservableObject {
                 if Task.isCancelled || error is CancellationError {
                     log.info("stream closed by us")
                     return
+                }
+                if (error as? URLError)?.code == .dataLengthExceedsMaximum {
+                    state.cursor = nil
                 }
                 log.error("stream failed: \(error.localizedDescription, privacy: .public)")
                 status = .offline(failureMessage(for: error))
@@ -1178,14 +1192,17 @@ final class Session: ObservableObject {
             .sink { window.signal() }
     }
 
-    private func applyStreamBatch(_ batch: [StreamFrame]) {
+    private func applyStreamBatch(_ batch: [StreamFrame]) -> Int {
         var updated = state
-        updated.applyBatch(batch)
+        let fresh = updated.applyBatch(batch)
+        guard !fresh.isEmpty else { return 0 }
         state = updated
         adjustCadence()
-        for frame in batch {
+        var changedThreads = Set<String>()
+        for frame in fresh {
             if case let .runtime(event) = frame.frame,
-               ["turn.completed", "runtime.error", "request.opened", "request.resolved", "item.completed"].contains(event.type) {
+               ["turn.completed", "turn.failed", "turn.aborted", "runtime.error", "request.opened", "request.resolved", "item.completed"].contains(event.type),
+               changedThreads.insert(event.threadId).inserted {
                 activityUpdates.send(event.threadId)
             }
             if case let .notify(notification) = frame.frame {
@@ -1195,6 +1212,7 @@ final class Session: ObservableObject {
             }
         }
         NotificationCoordinator.shared.setBadge(state.unreadCount)
+        return fresh.count
     }
 
     private func hydrate(using client: CompanionClient) async throws {
@@ -1205,7 +1223,7 @@ final class Session: ObservableObject {
             let expectedCursor = state.cursor
             let snapshot = try await client.fleetForHydration(messages: 50)
             try Task.checkCancellation()
-            guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
+            guard streamGeneration == generation, self.accepts(client) else {
                 throw CancellationError()
             }
             guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,
@@ -1291,7 +1309,7 @@ final class Session: ObservableObject {
     private func refreshConnectionMetadata(using sourceClient: CompanionClient) {
         // A server has no companion routes to advertise (`/api/companion/*`
         // is the sidecar's); its one address is the one that was paired.
-        guard connection?.pairedWithServer != true, let connectionID = connection?.id else { return }
+        guard connection?.pairedWithServer != true, accepts(sourceClient) else { return }
         let workingEndpoint = rotation.currentEndpoint ?? sourceClient.connection.activeEndpoint
         endpointRefreshTask?.cancel()
         endpointRefreshTask = Task { [weak self] in
@@ -1299,7 +1317,7 @@ final class Session: ObservableObject {
                 let metadata = try await sourceClient.connectionMetadata()
                 try Task.checkCancellation()
                 guard let self,
-                      self.connection?.id == connectionID,
+                      self.accepts(sourceClient),
                       self.client?.connection.baseURL == sourceClient.connection.baseURL,
                       var updated = self.connection
                 else { return }
@@ -1403,6 +1421,7 @@ final class Session: ObservableObject {
                     actionError = "Update OpenMausBot on this computer before sending images."
                     return false
                 }
+                guard accepts(client) else { return false }
                 guard imageSupported(by: chat, capableInstances: capable) else {
                     actionError = imageCompatibilityMessage(for: chat)
                     return false
@@ -1424,7 +1443,7 @@ final class Session: ObservableObject {
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
-                try Task.checkCancellation()
+                guard accepts(client) else { return false }
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
                 case .image:
@@ -1459,6 +1478,7 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            guard accepts(client) else { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID)
             // The send succeeded on the computer it was addressed to, so the
             // draft clears either way. Its queue row belongs to that computer,
@@ -1473,8 +1493,7 @@ final class Session: ObservableObject {
             return false
         } catch let error as APIError where error.isUnauthorized {
             guard runtimeGeneration == runtime else { return false }
-            status = .unauthorized
-            actionError = error.localizedDescription
+            invalidate(client)
             return false
         } catch {
             guard runtimeGeneration == runtime else { return false }
@@ -1536,7 +1555,7 @@ final class Session: ObservableObject {
         do {
             return try await client.updateClaude(instanceId: instanceId)
         } catch let error as APIError where error.isUnauthorized {
-            status = .unauthorized
+            invalidate(client)
             throw error
         }
     }
@@ -1606,7 +1625,7 @@ final class Session: ObservableObject {
             guard generation == attachmentCacheGeneration, !Task.isCancelled else {
                 throw CancellationError()
             }
-            status = .unauthorized
+            invalidate(client)
             throw error
         } catch {
             if Task.isCancelled || generation != attachmentCacheGeneration {
@@ -1728,10 +1747,10 @@ final class Session: ObservableObject {
         guard let client, await verifyOwner("Revoke a remembered tool for " + bot.name) else { return }
         do {
             let updated = try await client.revokeToolGrant(botID: bot.id, key: key)
-            guard connection?.id == client.connection.id else { return }
+            guard accepts(client) else { return }
             state.apply(.bot(updated))
             workspace.change { $0.record("Revoked tool · " + bot.id) }
-        } catch { actionError = error.localizedDescription }
+        } catch { report(error, from: client) }
     }
 
     func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = true, saveTool: Bool = false) async {
@@ -1903,7 +1922,7 @@ final class Session: ObservableObject {
                 envelope: prepared.envelope
             )
         } catch let error as APIError where error.isUnauthorized {
-            status = .unauthorized
+            invalidate(client)
             throw error
         }
     }
@@ -1926,14 +1945,13 @@ final class Session: ObservableObject {
             // the chosen text. The harness tells them apart by `behavior`.
             let behavior = OptionCard.responseBehavior(for: choice, isPermission: isPermission)
             if behavior != "answer" {
-                let sourceID = $0.connection.id
                 try await $0.respond(
                     threadId: threadId,
                     requestId: requestId,
                     behavior: behavior,
                     reviewedSha256: behavior == "allow" ? reviewedSha256 : nil
                 )
-                if self.connection?.id == sourceID {
+                if self.accepts($0) {
                     self.workspace.change { $0.record("Permission · " + behavior + " · " + threadId) }
                 }
             } else {
@@ -1970,7 +1988,7 @@ final class Session: ObservableObject {
             )
             return outcome == "unavailable" ? .gone : .answered
         } catch let error as APIError where error.isUnauthorized {
-            if runtimeGeneration == runtime { status = .unauthorized }
+            if runtimeGeneration == runtime { invalidate(client) }
             return .failed(error.localizedDescription)
         } catch {
             return .failed(error.localizedDescription)
@@ -1985,8 +2003,8 @@ final class Session: ObservableObject {
         guard let key = card.allowKey, let client, await verifyOwner("Save this permission for " + bot.name) else { return false }
         do {
             try await client.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId)
-            return connection?.id == client.connection.id
-        } catch { actionError = error.localizedDescription; return false }
+            return accepts(client)
+        } catch { report(error, from: client); return false }
     }
 
     /// Make a new bot. The harness chooses its name, colour and greeting, so
@@ -2001,10 +2019,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let bot = try await client.createBot()
+            guard accepts(client) else { return nil }
             state.apply(.bot(bot))
             return bot
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2016,10 +2035,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let room = try await client.createRoom(name: name, memberIds: memberIds)
+            guard accepts(client) else { return nil }
             state.apply(.room(room))
             return room
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2032,10 +2052,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let bots = try await client.assignSection(name: name, botIds: botIds)
+            guard accepts(client) else { return nil }
             for bot in bots { state.apply(.bot(bot)) }
             return bots
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2059,7 +2080,7 @@ final class Session: ObservableObject {
         do {
             return try await client.cloudDesktop(botId: bot.id).url
         } catch let error as APIError where error.isUnauthorized {
-            status = .unauthorized
+            invalidate(client)
             throw error
         }
     }
@@ -2078,16 +2099,16 @@ final class Session: ObservableObject {
     /// one, the call goes down its current route: a lease must not be
     /// released through an address the session has since moved away from.
     private func withClient<T>(_ client: CompanionClient, call: (CompanionClient) async throws -> T) async throws -> T {
-        let client = self.client?.connection.id == client.connection.id ? self.client ?? client : client
+        let client = client.sharesPairing(with: self.client) ? self.client ?? client : client
         do {
             return try await call(client)
         } catch let error as APIError where error.isUnauthorized {
             // As for screenshots: a call answered by the computer the phone
             // has since switched away from must not evict the new session.
-            guard !Task.isCancelled, self.client?.connection.id == client.connection.id else {
+            guard self.accepts(client) else {
                 throw CancellationError()
             }
-            status = .unauthorized
+            invalidate(client)
             throw error
         }
     }
@@ -2158,10 +2179,10 @@ final class Session: ObservableObject {
         } catch let error as APIError where error.isUnauthorized {
             // A poll still in flight when the phone switched computers must
             // not evict the new session with the old token's 401.
-            guard !Task.isCancelled, self.client?.connection.id == client.connection.id else {
+            guard self.accepts(client) else {
                 throw CancellationError()
             }
-            status = .unauthorized
+            invalidate(client)
             throw error
         }
     }
@@ -2179,9 +2200,10 @@ final class Session: ObservableObject {
         guard let client, let oldest = state.transcript(forThread: threadId).first else { return }
         do {
             let page = try await client.messages(threadId: threadId, before: oldest.id, limit: 50)
+            guard accepts(client) else { return }
             state.prepend(page, toThread: threadId)
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
         }
     }
 
@@ -2190,20 +2212,26 @@ final class Session: ObservableObject {
         guard let client, !state.hasLoadedPage(forThread: threadId) else { return }
         do {
             let page = try await client.messages(threadId: threadId)
+            guard accepts(client) else { return }
             state.merge(page, intoThread: threadId)
-        } catch { if !Task.isCancelled { actionError = error.localizedDescription } }
+        } catch { report(error, from: client) }
     }
 
     func image(threadId: String, messageId: String) async -> Data? {
-        try? await client?.image(threadId: threadId, messageId: messageId)
+        guard let client else { return nil }
+        let result = try? await client.image(threadId: threadId, messageId: messageId)
+        return accepts(client) ? result : nil
     }
 
     func search(_ query: String) async -> [SearchHit] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, let client else { return [] }
-        do { return try await client.search(trimmed) }
+        do {
+            let results = try await client.search(trimmed)
+            return accepts(client) ? results : []
+        }
         catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return []
         }
     }
@@ -2216,13 +2244,16 @@ final class Session: ObservableObject {
             if let botId = hit.botId, var bot = state.bot(botId) {
                 if bot.threadId != hit.threadId {
                     bot = try await client.switchTask(botId: bot.id, threadId: hit.threadId)
+                    guard accepts(client) else { return nil }
                     state.apply(.bot(bot))
                 }
                 if !hit.onActivePath {
                     let leaf = try await client.setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId)
+                    guard accepts(client) else { return nil }
                     state.apply(.thread(threadId: hit.threadId, activeLeafId: leaf))
                 }
                 let page = try await client.messages(threadId: hit.threadId, around: hit.messageId)
+                guard accepts(client) else { return nil }
                 state.merge(page, intoThread: hit.threadId)
                 focusedMessageId = hit.messageId
                 return state.bot(forThread: hit.threadId).map(Chat.bot)
@@ -2231,14 +2262,16 @@ final class Session: ObservableObject {
                var room = state.rooms.first(where: { $0.id == groupId }) {
                 if room.threadId != hit.threadId {
                     room = try await client.switchTask(groupId: room.id, threadId: hit.threadId)
+                    guard accepts(client) else { return nil }
                     state.apply(.room(room))
                 }
                 let page = try await client.messages(threadId: hit.threadId, around: hit.messageId)
+                guard accepts(client) else { return nil }
                 state.merge(page, intoThread: hit.threadId)
                 focusedMessageId = hit.messageId
                 return state.rooms.first(where: { $0.id == groupId }).map(Chat.room)
             }
-        } catch { actionError = error.localizedDescription }
+        } catch { report(error, from: client) }
         return nil
     }
 
@@ -2251,9 +2284,10 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.createTask(botId: bot.id, title: title)
+            guard accepts(client) else { return nil }
             state.apply(.bot(updated))
             return updated
-        } catch { actionError = error.localizedDescription; return nil }
+        } catch { report(error, from: client); return nil }
     }
 
     @discardableResult
@@ -2261,9 +2295,10 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.switchTask(botId: bot.id, threadId: task.threadId)
+            guard accepts(client) else { return nil }
             state.apply(.bot(updated))
             return updated
-        } catch { actionError = error.localizedDescription; return nil }
+        } catch { report(error, from: client); return nil }
     }
 
     @discardableResult
@@ -2271,9 +2306,10 @@ final class Session: ObservableObject {
         guard let client else { return false }
         do {
             try await client.renameTask(botId: bot.id, threadId: task.threadId, title: title)
+            guard accepts(client) else { return false }
             await refresh()
             return true
-        } catch { actionError = error.localizedDescription; return false }
+        } catch { report(error, from: client); return false }
     }
 
     /// Snooze or wake a bot thread. Desktop parity: bots only — group
@@ -2282,9 +2318,10 @@ final class Session: ObservableObject {
         guard let client else { return false }
         do {
             try await client.snoozeTask(botId: bot.id, threadId: task.threadId, snoozedUntil: snoozedUntil)
+            guard accepts(client) else { return false }
             await refresh()
             return true
-        } catch { actionError = error.localizedDescription; return false }
+        } catch { report(error, from: client); return false }
     }
 
     @discardableResult
@@ -2298,11 +2335,13 @@ final class Session: ObservableObject {
             case let .room(room):
                 try await client.setRoomTaskPinned(groupId: room.id, threadId: task.threadId, pinned: pinned, title: task.title)
             }
+            guard accepts(client) else { return false }
             await refresh()
-            return true
+            return accepts(client)
         } catch {
+            guard accepts(client) else { return false }
             setPinnedLocally(task, pinned: task.pinned == true, in: chat)
-            actionError = error.localizedDescription
+            report(error, from: client)
             return false
         }
     }
@@ -2331,9 +2370,10 @@ final class Session: ObservableObject {
         guard let client else { return false }
         do {
             try await client.archiveTask(botId: bot.id, threadId: task.threadId, archivedAt: archivedAt)
+            guard accepts(client) else { return false }
             await refresh()
             return true
-        } catch { actionError = error.localizedDescription; return false }
+        } catch { report(error, from: client); return false }
     }
 
     @discardableResult
@@ -2361,24 +2401,36 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.deleteTask(botId: bot.id, threadId: task.threadId)
+            guard accepts(client) else { return nil }
+            workspace.forgetThread(task.threadId)
             state.apply(.bot(updated))
             return updated
-        } catch { actionError = error.localizedDescription; return nil }
+        } catch { report(error, from: client); return nil }
     }
 
     @discardableResult
     func createTask(for room: Room, title: String?) async -> Bool {
         guard let client else { return false }
-        do { state.apply(.room(try await client.createTask(groupId: room.id, title: title))); return true }
-        catch { actionError = error.localizedDescription; return false }
+        do {
+            let updated = try await client.createTask(groupId: room.id, title: title)
+            guard accepts(client) else { return false }
+            state.apply(.room(updated))
+            return true
+        }
+        catch { report(error, from: client); return false }
     }
 
     @discardableResult
     func switchTask(_ task: BotTask, for room: Room) async -> Bool {
         guard task.threadId != room.threadId else { return true }
         guard let client else { return false }
-        do { state.apply(.room(try await client.switchTask(groupId: room.id, threadId: task.threadId))); return true }
-        catch { actionError = error.localizedDescription; return false }
+        do {
+            let updated = try await client.switchTask(groupId: room.id, threadId: task.threadId)
+            guard accepts(client) else { return false }
+            state.apply(.room(updated))
+            return true
+        }
+        catch { report(error, from: client); return false }
     }
 
     @discardableResult
@@ -2386,17 +2438,24 @@ final class Session: ObservableObject {
         guard let client else { return false }
         do {
             try await client.renameTask(groupId: room.id, threadId: task.threadId, title: title)
+            guard accepts(client) else { return false }
             await refresh()
             return true
-        } catch { actionError = error.localizedDescription; return false }
+        } catch { report(error, from: client); return false }
     }
 
     @discardableResult
     func deleteTask(_ task: BotTask, for room: Room) async -> Bool {
         guard await verifyOwner("Delete this room conversation") else { return false }
         guard let client else { return false }
-        do { state.apply(.room(try await client.deleteTask(groupId: room.id, threadId: task.threadId))); return true }
-        catch { actionError = error.localizedDescription; return false }
+        do {
+            let updated = try await client.deleteTask(groupId: room.id, threadId: task.threadId)
+            guard accepts(client) else { return false }
+            workspace.forgetThread(task.threadId)
+            state.apply(.room(updated))
+            return true
+        }
+        catch { report(error, from: client); return false }
     }
 
     // MARK: - Agent profile
@@ -2408,7 +2467,7 @@ final class Session: ObservableObject {
         do {
             return try await client.instances()
         } catch {
-            if !Task.isCancelled { actionError = error.localizedDescription }
+            report(error, from: client)
             return []
         }
     }
@@ -2417,11 +2476,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId)
-            guard !Task.isCancelled, client.connection.id == connection?.id else { return nil }
+            guard accepts(client) else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
-            if !Task.isCancelled { actionError = error.localizedDescription }
+            report(error, from: client)
             return nil
         }
     }
@@ -2430,11 +2489,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.updateProfile(botId: bot.id, patch: patch)
-            guard !Task.isCancelled else { return nil }
+            guard accepts(client) else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
-            if !Task.isCancelled { actionError = error.localizedDescription }
+            report(error, from: client)
             return nil
         }
     }
@@ -2443,14 +2502,14 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let avatarUrl = try await client.uploadAvatar(data: data, mime: mime)
-            guard !Task.isCancelled else { return nil }
+            guard accepts(client) else { return nil }
             let current = state.bot(bot.id) ?? bot
             return await updateProfile(
                 BotProfilePatch(avatarUrl: .set(avatarUrl), avatarCrop: crop),
                 for: current
             )
         } catch {
-            if !Task.isCancelled { actionError = error.localizedDescription }
+            report(error, from: client)
             return nil
         }
     }
@@ -2459,11 +2518,11 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try await client.generateAvatar(botId: bot.id, prompt: prompt)
-            guard !Task.isCancelled else { return nil }
+            guard accepts(client) else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
-            if !Task.isCancelled { actionError = error.localizedDescription }
+            report(error, from: client)
             return nil
         }
     }
@@ -2505,7 +2564,7 @@ final class Session: ObservableObject {
     func voiceOptions() async -> [Voice] {
         guard let client else { return [] }
         do { return try await client.voices() }
-        catch { actionError = error.localizedDescription; return [] }
+        catch { report(error, from: client); return [] }
     }
 
     /// Cached voice-note bytes for the transcript bubble, shaped like
@@ -2538,13 +2597,13 @@ final class Session: ObservableObject {
     func setVoiceProvider(_ provider: VoiceProvider) async -> ConfigStatus? {
         guard let client else { return nil }
         do { return try await client.setVoiceProvider(provider) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func saveChatterboxServer(baseURL: String, model: String) async -> ConfigStatus? {
         guard let client else { return nil }
         do { return try await client.saveChatterboxServer(baseURL: baseURL, model: model) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     /// The host's platform, which decides whether its built-in voices are a
@@ -2557,7 +2616,7 @@ final class Session: ObservableObject {
     func previewVoice(_ voiceId: String, for bot: Bot) async -> Data? {
         guard let client else { return nil }
         do { return try await client.previewVoice(text: "Hello, I'm \(bot.name).", voiceId: voiceId) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func configStatus() async -> ConfigStatus? {
@@ -2577,7 +2636,7 @@ final class Session: ObservableObject {
         guard let client else { throw APIError.transport("This computer is offline.") }
         do {
             let answer = try await client.startLiveCall(botId: botId, threadId: threadId, sdp: sdp)
-            guard self.client?.connection.id == client.connection.id else {
+            guard self.accepts(client) else {
                 _ = try? await Task { try await client.endLiveCall(callId: answer.call.callId) }.value
                 throw APIError.transport("The computer changed while the call was starting.")
             }
@@ -2586,7 +2645,7 @@ final class Session: ObservableObject {
             return (answer, { self.endLiveCall(callId: answer.call.callId, using: client) })
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone just left does not speak for the next one.
-            if self.client?.connection.id == client.connection.id { status = .unauthorized }
+            if self.accepts(client) { invalidate(client) }
             throw error
         }
     }
@@ -2607,7 +2666,7 @@ final class Session: ObservableObject {
     private func endLiveCall(callId: String, using client: CompanionClient?) -> Task<LiveCallState?, Never> {
         return Task {
             guard let client else { return nil }
-            let current = { self.client?.connection.id == client.connection.id }
+            let current = { self.accepts(client) }
             do {
                 let answer = try await client.endLiveCall(callId: callId)
                 // The answer is the Mac's word that the call ended: apply it
@@ -2620,7 +2679,7 @@ final class Session: ObservableObject {
                 return answer
             } catch let error as APIError where error.isUnauthorized {
                 // A computer this phone just left does not speak for the next one.
-                if current() { status = .unauthorized }
+                if current() { invalidate(client) }
                 return nil
             } catch {
                 log.error("live call end failed: \(error.localizedDescription, privacy: .public)")
@@ -2639,7 +2698,7 @@ final class Session: ObservableObject {
             actionError = String(localized: "This computer is offline.")
             return
         }
-        let current = { self.client?.connection.id == client.connection.id }
+        let current = { self.accepts(client) }
         do {
             let answer = try await client.endLiveCall(callId: callId)
             guard current() else { return }
@@ -2648,9 +2707,9 @@ final class Session: ObservableObject {
             }
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone just left does not speak for the next one.
-            if current() { status = .unauthorized }
+            if current() { invalidate(client) }
         } catch {
-            if current() { actionError = error.localizedDescription }
+            if current() { report(error, from: client) }
         }
     }
 
@@ -2661,15 +2720,15 @@ final class Session: ObservableObject {
             actionError = String(localized: "This computer is offline.")
             return nil
         }
-        let current = { self.client?.connection.id == client.connection.id }
+        let current = { self.accepts(client) }
         do {
             return try await client.updateLiveSettings(patch)
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone just left does not speak for the next one.
-            if current() { status = .unauthorized }
+            if current() { invalidate(client) }
             return nil
         } catch {
-            if current() { actionError = error.localizedDescription }
+            if current() { report(error, from: client) }
             return nil
         }
     }
@@ -2694,7 +2753,7 @@ final class Session: ObservableObject {
         do {
             let call = try await client.liveCall()
             guard runtimeGeneration == runtime, liveCallLookup == lookup,
-                  self.client?.connection.id == client.connection.id else { return }
+                  self.accepts(client) else { return }
             if !state.applyLiveCallLookup(call, ifRevisionIs: revision) {
                 log.info("live call lookup dropped: the stream moved on while it was out")
             }
@@ -2705,15 +2764,14 @@ final class Session: ObservableObject {
 
     func botOverview(for bot: Bot) async -> BotOverview? {
         guard let client else { return nil }
-        let connectionID = connection?.id
         do {
             let overview = try await client.overview(botId: bot.id)
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             return overview
         } catch {
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2721,15 +2779,14 @@ final class Session: ObservableObject {
     /// What the bot did, with the outcome. Read-only, like the overview.
     func botActivity(for bot: Bot) async -> [ActivityRow]? {
         guard let client else { return nil }
-        let connectionID = connection?.id
         do {
             let rows = try await client.activity(botId: bot.id)
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             return rows
         } catch {
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2739,15 +2796,14 @@ final class Session: ObservableObject {
     /// The section's shared people, places, decisions and terms.
     func teamMemory(section: String) async -> TeamMemoryPage? {
         guard let client else { return nil }
-        let connectionID = connection?.id
         do {
             let page = try await client.teamMemory(section: section)
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             return page
         } catch {
-            guard !Task.isCancelled, connection?.id == connectionID else { return nil }
+            guard accepts(client) else { return nil }
             guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2756,25 +2812,22 @@ final class Session: ObservableObject {
     /// the failure already shown.
     func editTeamMemory(_ body: (CompanionClient) async throws -> [TeamMemoryEntry]) async -> [TeamMemoryEntry]? {
         guard !editingTeamMemory, !Task.isCancelled, let client else { return nil }
-        let connectionID = connection?.id
+        let runtime = runtimeGeneration
         editingTeamMemory = true
-        defer { editingTeamMemory = false }
+        defer { if runtime == runtimeGeneration { editingTeamMemory = false } }
         guard await verifyOwner("Change shared memory") else { return nil }
         do {
             let entries = try await body(client)
-            guard !Task.isCancelled, connection?.id == connectionID,
-                  self.client?.connection.id == client.connection.id else { return nil }
+            guard accepts(client) else { return nil }
             return entries
         } catch let error as APIError where error.isUnauthorized {
-            guard !Task.isCancelled, connection?.id == connectionID,
-                  self.client?.connection.id == client.connection.id else { return nil }
-            status = .unauthorized
+            guard accepts(client) else { return nil }
+            invalidate(client)
             return nil
         } catch {
-            guard !Task.isCancelled, connection?.id == connectionID,
-                  self.client?.connection.id == client.connection.id else { return nil }
+            guard accepts(client) else { return nil }
             guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2784,7 +2837,7 @@ final class Session: ObservableObject {
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {
         guard let client else { return ([], []) }
         do { return try await client.routines() }
-        catch { actionError = error.localizedDescription; return ([], []) }
+        catch { report(error, from: client); return ([], []) }
     }
 
     func loadRoutineRunAvailability() async -> RoutineRunAvailability? {
@@ -2794,7 +2847,7 @@ final class Session: ObservableObject {
             async let instances = client.instances()
             return try await RoutineRunAvailability(config: config, instances: instances)
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -2804,26 +2857,26 @@ final class Session: ObservableObject {
         do {
             if let id { return try await client.updateRoutine(id: id, input: input) }
             return try await client.createRoutine(input)
-        } catch { actionError = error.localizedDescription; return nil }
+        } catch { report(error, from: client); return nil }
     }
 
     func setRoutineEnabled(_ routine: Routine, enabled: Bool) async -> Routine? {
         guard let client else { return nil }
         do { return try await client.setRoutineEnabled(id: routine.id, enabled: enabled) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func runRoutine(_ routine: Routine) async -> RoutineRun? {
         guard let client else { return nil }
         do { return try await client.runRoutine(id: routine.id) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func deleteRoutine(_ routine: Routine) async -> Bool {
         guard await verifyOwner("Delete this routine") else { return false }
         guard let client else { return false }
         do { try await client.deleteRoutine(id: routine.id); return true }
-        catch { actionError = error.localizedDescription; return false }
+        catch { report(error, from: client); return false }
     }
 
     // MARK: - Notification navigation
@@ -2857,12 +2910,14 @@ final class Session: ObservableObject {
                 if room.threadId != target.threadId {
                     do {
                         room = try await client.switchTask(groupId: room.id, threadId: target.threadId)
+                        guard accepts(client) else { return }
                         state.apply(.room(room))
                     } catch {
                         // A stale notification should still open the channel's
                         // current task instead of leaving the person nowhere.
                     }
                 }
+                guard accepts(client) else { return }
                 notificationChat = .room(room)
                 return
             }
@@ -2870,6 +2925,7 @@ final class Session: ObservableObject {
             if target.requiresTaskSwitch(activeThreadId: selected.threadId) {
                 do {
                     selected = try await client.switchTask(botId: selected.id, threadId: target.threadId)
+                    guard accepts(client) else { return }
                     state.apply(.bot(selected))
                 } catch {
                     // The thread may be gone (task deleted, stale payload).
@@ -2877,11 +2933,12 @@ final class Session: ObservableObject {
                     // banner and no navigation at all.
                 }
             }
+            guard accepts(client) else { return }
             notificationChat = .bot(selected)
         } catch is CancellationError {
             // A refresh from the previous computer must not alert on the
             // newly selected connection after its generation guard rejects it.
-        } catch { actionError = error.localizedDescription }
+        } catch { report(error, from: client) }
     }
 
     func consumeNotificationChat() { notificationChat = nil }
@@ -2936,7 +2993,7 @@ final class Session: ObservableObject {
         } catch is CancellationError {
         } catch {
             guard requestIsCurrent() else { return nil }
-            actionError = error.localizedDescription
+            report(error, from: client)
         }
         return nil
     }
@@ -2945,8 +3002,9 @@ final class Session: ObservableObject {
         guard let client else { return }
         do {
             let patched = try await client.toggleReaction(threadId: threadId, messageId: message.id, emoji: emoji)
+            guard accepts(client) else { return }
             state.apply(.messagePatch(threadId: threadId, message: patched))
-        } catch { actionError = error.localizedDescription }
+        } catch { report(error, from: client) }
     }
 
     /// Edit and retry. The edited text replaces the old message on screen
@@ -2956,7 +3014,6 @@ final class Session: ObservableObject {
     func edit(_ message: Message, for bot: Bot, text: String) async {
         guard client != nil else { return }
         let threadId = bot.threadId
-        let connectionId = connection?.id
         let pending = PendingEdit(sourceId: message.id, text: text, baseLeafId: state.bot(forThread: threadId)?.activeLeafId)
         state.pendingEdits[threadId] = pending
         defer {
@@ -2970,7 +3027,7 @@ final class Session: ObservableObject {
                 threadId: threadId,
                 sendId: pending.requestId
             )
-            if let fork, self.connection?.id == connectionId {
+            if let fork, self.accepts($0) {
                 self.state.adoptEdit(fork, inThread: threadId, expectedPending: pending)
             }
         }
@@ -2980,20 +3037,22 @@ final class Session: ObservableObject {
         guard let client else { return }
         do {
             let leaf = try await client.setActiveBranch(botId: bot.id, messageId: message.id, threadId: bot.threadId)
+            guard accepts(client) else { return }
             state.apply(.thread(threadId: bot.threadId, activeLeafId: leaf))
-        } catch { actionError = error.localizedDescription }
+        } catch { report(error, from: client) }
     }
 
     func export(threadId: String, format: String) async -> URL? {
         guard let client else { return nil }
         do {
             let exported = try await client.export(threadId: threadId, format: format)
+            guard accepts(client) else { return nil }
             let name = URL(fileURLWithPath: exported.filename).lastPathComponent
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             try exported.data.write(to: url, options: .atomic)
             return url
         } catch {
-            actionError = error.localizedDescription
+            report(error, from: client)
             return nil
         }
     }
@@ -3003,19 +3062,19 @@ final class Session: ObservableObject {
     func loadConnectorCatalog() async -> ConnectorCatalog? {
         guard let client else { return nil }
         do { return try await client.connectorCatalog() }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func loadAllConnectorStatuses() async -> ConnectorStatuses? {
         guard let client else { return nil }
         do { return try await client.allConnectorStatuses() }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func authorizeConnector(_ slug: String, alias: String?) async -> URL? {
         guard let client else { return nil }
         do { return try await client.authorizeConnector(slug: slug, alias: alias) }
-        catch { actionError = error.localizedDescription; return nil }
+        catch { report(error, from: client); return nil }
     }
 
     func refreshNotificationAuthorization() async {
@@ -3053,10 +3112,10 @@ final class Session: ObservableObject {
             try await body(client)
         } catch let error as APIError where error.isUnauthorized {
             guard runtimeGeneration == runtime else { return }
-            status = .unauthorized
+            invalidate(client)
         } catch {
             guard runtimeGeneration == runtime else { return }
-            if !quietly { actionError = error.localizedDescription }
+            if !quietly { report(error, from: client) }
         }
     }
 }

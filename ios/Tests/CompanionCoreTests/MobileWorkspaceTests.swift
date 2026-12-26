@@ -28,6 +28,21 @@ final class MobileWorkspaceTests: XCTestCase {
         XCTAssertTrue(step.prompt(for: agent, project: project, previous: "ok")!.contains("restricted"))
     }
 
+    func testFailedSendOnlyBlocksItsOwnConversation() throws {
+        let first = try bot()
+        var second = first
+        second.id = "two"
+        second.threadId = "other"
+        var a = OutgoingText(chat: .bot(first), text: "first")
+        a.failed = true
+        let b = OutgoingText(chat: .bot(first), text: "second")
+        let c = OutgoingText(chat: .bot(second), text: "independent")
+        XCTAssertNil([a, b].nextDeliverable)
+        XCTAssertEqual([a, b, c].nextDeliverable, c)
+        a.failed = false
+        XCTAssertEqual([a, b, c].nextDeliverable, a)
+    }
+
     func testConditionsAndCompletion() {
         var item = WorkItem(projectID: UUID())
         var conditional = WorkStep()
@@ -70,6 +85,18 @@ final class MobileWorkspaceTests: XCTestCase {
         XCTAssertEqual(saved.id, queued.id)
         XCTAssertEqual(saved.destination(in: state), Chat.bot(agent).destination)
         agent.threadId = "other"
+        state.bots = [agent]
+        XCTAssertNil(saved.destination(in: state))
+    }
+
+    func testWorkflowCannotResumeOnAnUnreviewedModel() throws {
+        var agent = try bot()
+        var state = CompanionState()
+        state.bots = [agent]
+        let queued = OutgoingText(chat: .bot(agent), text: "work", workID: UUID())
+        let saved = try JSONDecoder().decode(OutgoingText.self, from: JSONEncoder().encode(queued))
+        XCTAssertNotNil(saved.destination(in: state))
+        agent.modelSelection.model = "replacement"
         state.bots = [agent]
         XCTAssertNil(saved.destination(in: state))
     }

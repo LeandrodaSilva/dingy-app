@@ -23,6 +23,9 @@ public struct PhoneAlert: Equatable, Sendable {
 public struct PushResult: Decodable, Sendable {
     public let push: String
     public let relay: String?
+    public internal(set) var failureAlerts = false
+
+    private enum CodingKeys: String, CodingKey { case push, relay }
 }
 
 public struct PairedSessions: Decodable, Sendable {

@@ -75,7 +75,7 @@ struct BudgetView: View {
         do {
             let result = try await client.spendingLimits()
             let providers = try? await client.instances()
-            guard !Task.isCancelled, client.connection.id == session.connection?.id else { return }
+            guard session.accepts(client) else { return }
             var ids = Set(session.state.bots.map { $0.modelSelection.model })
             for provider in providers ?? [] { ids.formUnion(provider.models.options.map(\.id)) }
             ids.formUnion((result.models ?? [:]).keys)
@@ -92,7 +92,7 @@ struct BudgetView: View {
         guard await session.verifyOwner("Change server spending limits") else { error = session.actionError; return }
         do {
             let saved = try await client.saveLimits(limits, replacing: original)
-            guard client.connection.id == session.connection?.id else { return }
+            guard session.accepts(client) else { return }
             self.limits = saved
             self.original = saved
             error = nil

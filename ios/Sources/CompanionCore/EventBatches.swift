@@ -12,10 +12,8 @@ import Foundation
 /// always a batch of its own, delivered after everything before it.
 ///
 /// Batches are pulled, not pushed. A consumer still busy with the last batch
-/// gets everything that arrived meanwhile as one batch when it asks again,
-/// so a phone that falls behind folds its backlog in one publish instead of
-/// replaying it window by window — which is how a hydrate, or a slower
-/// phone, used to leave the app minutes behind the computer.
+/// can take up to four windows together. At that limit the reader waits for
+/// the consumer, keeping the next delivery bounded even during hydration.
 ///
 /// A window that reaches `maximumCount` frames closes without waiting out
 /// its time. No frame is discarded or reordered while the stream runs: the
@@ -119,6 +117,28 @@ actor EventBatchBuffer {
     let maximumCount: Int
     /// Frames inside the open window.
     private var pending: [StreamFrame] = []
+    private var buffered = 0
+    private var screens = 0
+    private var blockedReader: CheckedContinuation<Void, Never>?
+
+    private var full: Bool { buffered / maximumCount >= 4 || screens >= 2 }
+
+    private func releaseReader() {
+        blockedReader?.resume()
+        blockedReader = nil
+    }
+
+    private func take() -> [StreamFrame] {
+        let batch = ready.removeFirst()
+        buffered -= batch.count
+        if screens > 0 {
+            for frame in batch {
+                if case .screen = frame.frame { screens -= 1 }
+            }
+        }
+        if !full { releaseReader() }
+        return batch
+    }
     /// Closed windows the consumer has not taken yet. Consecutive windows
     /// merge into one batch; a hello never merges with anything.
     private var ready: [[StreamFrame]] = []
@@ -136,8 +156,14 @@ actor EventBatchBuffer {
         self.maximumCount = maximumCount
     }
 
-    func append(_ frame: StreamFrame) {
+    func append(_ frame: StreamFrame) async {
         guard !ended else { return }
+        if full {
+            await withCheckedContinuation { blockedReader = $0 }
+            guard !ended, !Task.isCancelled else { return }
+        }
+        buffered += 1
+        if case .screen = frame.frame { screens += 1 }
         if case .hello = frame.frame {
             closeWindow()
             ready.append([frame])
@@ -145,7 +171,7 @@ actor EventBatchBuffer {
             return
         }
         pending.append(frame)
-        if frame.frame.closesBatchWindow || pending.count >= maximumCount {
+        if full || frame.frame.closesBatchWindow || pending.count >= maximumCount {
             closeWindow()
             deliver()
             return
@@ -163,7 +189,7 @@ actor EventBatchBuffer {
     /// source has finished (or the stream was cancelled) and every batch
     /// has been taken; a source failure is thrown in its place.
     func next() async throws -> [StreamFrame]? {
-        if !ready.isEmpty { return ready.removeFirst() }
+        if !ready.isEmpty { return take() }
         if ended {
             if let failure {
                 self.failure = nil
@@ -179,12 +205,14 @@ actor EventBatchBuffer {
         guard !ended else { return }
         closeWindow()
         ended = true
+        releaseReader()
         failure = error
         deliver()
     }
 
     func cancel() {
         ended = true
+        releaseReader()
         failure = nil
         timer?.cancel()
         timer = nil
@@ -207,7 +235,7 @@ actor EventBatchBuffer {
         timer = nil
         generation &+= 1
         guard !pending.isEmpty else { return }
-        if let last = ready.last, !Self.isHello(last) {
+        if !ready.isEmpty, !Self.isHello(ready[ready.count - 1]) {
             ready[ready.count - 1].append(contentsOf: pending)
             pending.removeAll(keepingCapacity: true)
         } else {
@@ -221,7 +249,7 @@ actor EventBatchBuffer {
         guard let waiter else { return }
         if !ready.isEmpty {
             self.waiter = nil
-            waiter.resume(returning: ready.removeFirst())
+            waiter.resume(returning: take())
         } else if ended {
             self.waiter = nil
             if let failure {
@@ -252,4 +280,23 @@ public final class StreamCadence: @unchecked Sendable {
     }
 
     public var nanoseconds: UInt64 { lock.withLock { interval } }
+}
+
+extension AsyncThrowingStream<StreamFrame, Error>.Continuation {
+    /// With bufferingOldest a dropped element is always the new one. Retry
+    /// that frame before reading more bytes, preserving cursor order.
+    func enqueueInOrder(_ frame: StreamFrame) async throws {
+        var delay: UInt64 = 1_000_000
+        while !Task.isCancelled {
+            switch yield(frame) {
+            case .enqueued: return
+            case .dropped:
+                try await Task.sleep(nanoseconds: delay)
+                delay = min(delay * 2, 16_000_000)
+            case .terminated: throw CancellationError()
+            @unknown default: throw CancellationError()
+            }
+        }
+        throw CancellationError()
+    }
 }

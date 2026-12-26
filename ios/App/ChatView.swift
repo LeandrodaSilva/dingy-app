@@ -32,6 +32,7 @@ struct ChatView: View {
     /// composer (`DraftReader`) and leaves this body and the transcript be.
     @State private var composerDraft = ComposerDraft()
     @State private var draftConnection: String?
+    @State private var draftRuntime: Int?
     @State private var restoredThread: String?
     /// Where the transcript rows' taps go (see `TranscriptRouter`).
     @State private var router = TranscriptRouter()
@@ -304,12 +305,13 @@ struct ChatView: View {
         }
         .task(id: threadId) { await enterThread() }
         .onReceive(session.workspace.$ready) { ready in
-            guard ready, restoredThread == nil, session.workspace.connection == session.connection?.id else { return }
+            guard ready, restoredThread == nil, draftRuntime == session.runtimeGeneration, session.workspace.connection == session.connection?.id else { return }
             restoredThread = threadId
             if draft.isEmpty { draft = session.workspace.data.drafts[threadId] ?? "" }
         }
-        .onReceive(composerDraft.$text.removeDuplicates().debounce(for: .milliseconds(900), scheduler: RunLoop.main)) { text in
-            guard text == draft, let draftConnection, draftConnection == session.connection?.id else { return }
+        .onReceive(session.leavingComputer) { saveDraft() }
+        .onReceive(composerDraft.saves) { text in
+            guard text == draft, !selectedThreadWasRemoved, draftRuntime == session.runtimeGeneration, let draftConnection, draftConnection == session.connection?.id else { return }
             session.workspace.draft(text, thread: threadId, connectionID: draftConnection)
         }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
@@ -819,12 +821,13 @@ struct ChatView: View {
 
     /// Opening a chat: remember it, load it, and mark it read.
     private func saveDraft() {
-        guard let draftConnection, session.connection?.id == draftConnection else { return }
+        guard !selectedThreadWasRemoved, draftRuntime == session.runtimeGeneration, let draftConnection, session.connection?.id == draftConnection else { return }
         session.workspace.draft(draft, thread: threadId, connectionID: draftConnection)
         session.workspace.cache(thread: threadId, force: true)
     }
 
     private func enterThread() async {
+        draftRuntime = session.runtimeGeneration
         draftConnection = session.connection?.id
         if restoredThread == nil, session.workspace.ready {
             restoredThread = threadId
@@ -835,6 +838,7 @@ struct ChatView: View {
         session.threadSelection.rememberThread(openedChat, connectionID: session.connection?.id)
         await session.loadThreadIfNeeded(openedChat.threadId)
         // opening a chat is what marks it read, exactly as on the desktop
+        guard !Task.isCancelled, draftRuntime == session.runtimeGeneration else { return }
         if openedChat.unread { await session.markRead(openedChat) }
 #if DEBUG
         // `-open-plus`: the + sheet up, for the screenshot harness
@@ -868,6 +872,7 @@ struct ChatView: View {
     /// back the next one's, and drop what belonged to the old thread.
     private func switchThread(from previous: String, to next: String) {
         dictation.stop()
+        guard draftRuntime == session.runtimeGeneration else { return }
         session.workspace.draft(draft, thread: previous, connectionID: draftConnection)
         session.workspace.cache(thread: previous)
         threadDrafts[previous] = ComposerSnapshot(text: draft, attachments: attachments, error: attachmentError)
@@ -1334,9 +1339,12 @@ struct ChatView: View {
         // the reader had scrolled back: the message lands there.
         readerDetached = false
         sendJumps &+= 1
+        let runtime = session.runtimeGeneration
         Task {
+            defer { sendingMessage = false }
+            guard runtime == session.runtimeGeneration else { return }
             let sent: Bool
-            if case .offline = session.status, session.workspace.data.queueEnabled, question == nil,
+            if session.status != .live, session.client != nil, session.workspace.data.queueEnabled, question == nil,
                outgoingAttachments.isEmpty, explicitText == nil, draftConnection == session.connection?.id {
                 sent = session.workspace.queue(chat: chatAtSend, text: text)
                 if sent { attachmentError = "Saved to Outbox. Will send on reconnect." }
@@ -1345,10 +1353,12 @@ struct ChatView: View {
                 case .answered:
                     sent = true
                 case .gone:
+                    guard runtime == session.runtimeGeneration else { return }
                     // The question closed before the line reached it: say
                     // it as an ordinary message rather than lose it.
                     sent = await session.send(text: text, attachments: [], to: chatAtSend)
                 case let .failed(failure):
+                    guard runtime == session.runtimeGeneration else { return }
                     // Keep the words in the field, with the reason under it.
                     session.actionError = failure
                     sent = false
@@ -1360,7 +1370,7 @@ struct ChatView: View {
                     to: chatAtSend
                 )
             }
-            sendingMessage = false
+            guard runtime == session.runtimeGeneration else { return }
             guard sent else {
                 let failure = session.actionError ?? "Couldn't send this message. Try again."
                 if threadId == chatAtSend.threadId { attachmentError = failure }
@@ -1969,6 +1979,7 @@ struct ChatView: View {
 @MainActor
 final class ComposerDraft: ObservableObject {
     @Published var text = ""
+    lazy var saves = $text.removeDuplicates().debounce(for: .milliseconds(900), scheduler: RunLoop.main).share()
 }
 
 /// Draws `content` from the composer's draft, and is the only view that
