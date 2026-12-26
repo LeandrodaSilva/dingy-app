@@ -260,6 +260,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
 
     public var id: String
     public var role: Role
+    public var sendId: String? = nil
     public var kind: Kind
     public var at: Double
     public var text: String?

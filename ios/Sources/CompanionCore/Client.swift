@@ -2104,3 +2104,73 @@ public struct CompanionClient: Sendable {
         return eventStream(request: streamRequest, session: streamingSession ?? Self.streaming)
     }
 }
+
+extension CompanionClient {
+    public func registerPush(token: String, sandbox: Bool, pairing: String) async throws -> PushResult {
+        guard connection.activeEndpoint?.protectsCredentials == true else { throw APIError.badURL }
+        var body: [String: Any] = [
+            "platform": "apns", "environment": sandbox ? "sandbox" : "production",
+            "token": token, "pairing": pairing
+        ]
+        body["failures"] = true
+        do {
+            return try await send(try makeRequest("PUT", "/api/push/device", body: body), as: PushResult.self)
+        } catch APIError.status(code: 400, message: _) {
+            body["failures"] = nil
+            return try await send(try makeRequest("PUT", "/api/push/device", body: body), as: PushResult.self)
+        }
+    }
+
+    public func unregisterPush() async throws {
+        try await send(try makeRequest("DELETE", "/api/push/device"))
+    }
+
+    public func pushPresence(away: Bool) async throws {
+        try await send(try makeRequest("PUT", "/api/push/presence", body: ["away": away]))
+    }
+
+    private func checkOwner() throws {
+        guard connection.pairedWithServer, connection.canAdminister,
+              connection.activeEndpoint?.protectsCredentials == true else { throw APIError.badURL }
+    }
+
+    public func pairedSessions() async throws -> PairedSessions {
+        try checkOwner()
+        return try await send(try makeRequest("GET", "/api/auth/sessions"), as: PairedSessions.self)
+    }
+
+    public func revokeSession(_ id: String) async throws {
+        try checkOwner()
+        guard Self.validRouteID(id) else { throw APIError.badURL }
+        try await send(try makeRequest("DELETE", "/api/auth/sessions/\(id)"))
+    }
+}
+
+extension CompanionClient {
+    public func spendingLimits() async throws -> SpendingLimits {
+        try checkOwner()
+        return try await send(try makeRequest("GET", "/api/usage/caps"), as: SpendingLimits.self)
+    }
+
+    public func saveLimits(_ changes: SpendingLimits, replacing original: SpendingLimits) async throws -> SpendingLimits {
+        guard try await spendingLimits() == original else {
+            throw APIError.status(code: 409, message: "Budgets changed. Reload before saving.")
+        }
+        var body: [String: Any] = ["server": changes.server, "bots": changes.bots, "stops": changes.savedStops]
+        if let models = changes.models { body["models"] = models }
+        return try await send(try makeRequest("PUT", "/api/usage/caps", body: body), as: SpendingLimits.self)
+    }
+}
+
+extension CompanionClient {
+    public func revokeToolGrant(botID: String, key: String) async throws -> Bot {
+        try checkOwner()
+        guard Self.validRouteID(botID), !key.isEmpty else { throw APIError.badURL }
+        let request = try makeRequest("PATCH", "/api/bots/\(botID)", body: ["revokeAlwaysAllow": key])
+        let updated = try await send(request, as: BotResponse.self).bot
+        guard updated.id == botID, updated.alwaysAllow?.contains(key) != true else {
+            throw APIError.transport("Grant still active. Check the server version.")
+        }
+        return updated
+    }
+}

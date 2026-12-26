@@ -25,10 +25,11 @@ import Foundation
 public func eventBatches(
     _ events: AsyncThrowingStream<StreamFrame, Error>,
     intervalNanoseconds: UInt64 = 50_000_000,
-    maximumCount: Int = 100
+    maximumCount: Int = 100,
+    cadence: StreamCadence? = nil
 ) -> StreamBatches {
     precondition(maximumCount > 0)
-    let buffer = EventBatchBuffer(interval: intervalNanoseconds, maximumCount: maximumCount)
+    let buffer = EventBatchBuffer(interval: intervalNanoseconds, maximumCount: maximumCount, cadence: cadence)
     let reader = Task {
         do {
             for try await frame in events {
@@ -113,6 +114,7 @@ extension Frame {
 }
 
 actor EventBatchBuffer {
+    let cadence: StreamCadence?
     let interval: UInt64
     let maximumCount: Int
     /// Frames inside the open window.
@@ -128,7 +130,8 @@ actor EventBatchBuffer {
     /// The source's error, thrown once every batch before it is taken.
     private var failure: Error?
 
-    init(interval: UInt64, maximumCount: Int) {
+    init(interval: UInt64, maximumCount: Int, cadence: StreamCadence? = nil) {
+        self.cadence = cadence
         self.interval = interval
         self.maximumCount = maximumCount
     }
@@ -149,8 +152,9 @@ actor EventBatchBuffer {
         }
         guard timer == nil else { return }
         let expected = generation
-        timer = Task { [weak self, interval] in
-            do { try await Task.sleep(nanoseconds: interval) } catch { return }
+        let delay = cadence?.nanoseconds ?? interval
+        timer = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: delay) } catch { return }
             await self?.windowElapsed(expected)
         }
     }
@@ -233,4 +237,19 @@ actor EventBatchBuffer {
         guard batch.count == 1, case .hello = batch[0].frame else { return false }
         return true
     }
+}
+
+/// Read by the stream actor at the start of each new window.
+public final class StreamCadence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var interval: UInt64 = 100_000_000
+
+    public init() {}
+
+    public func update(busy: Int, screens: Bool, saving: Bool) {
+        let milliseconds = screens ? (saving ? 100 : 50) : (saving ? 250 : busy >= 8 ? 160 : 100)
+        lock.withLock { interval = UInt64(milliseconds) * 1_000_000 }
+    }
+
+    public var nanoseconds: UInt64 { lock.withLock { interval } }
 }

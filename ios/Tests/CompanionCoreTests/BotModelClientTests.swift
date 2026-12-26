@@ -67,6 +67,25 @@ final class BotModelClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testProtectedAPNsRegistrationAndOwnerScope() async throws {
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://example.com", kind: .hosted, priority: 0))
+        let connection = Connection(name: "Test", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "test", serverScopes: ["client"])
+        let protected = CompanionClient(connection: connection, token: "test", session: session)
+        BotModelRequestStub.responseBody = Data(#"{"push":"on","relay":"registered"}"#.utf8)
+        let response = try await protected.registerPush(token: String(repeating: "ab", count: 32), sandbox: true, pairing: "test-pairing")
+        XCTAssertEqual(response.relay, "registered")
+        XCTAssertEqual(BotModelRequestStub.capturedRequest?.url?.path, "/api/push/device")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["environment"] as? String, "sandbox")
+        XCTAssertEqual(body["failures"] as? Bool, true)
+        BotModelRequestStub.capturedRequest = nil
+        do { _ = try await protected.spendingLimits(); XCTFail("client scope") } catch APIError.badURL {}
+        do { try await protected.revokeSession("other"); XCTFail("client scope") } catch APIError.badURL {}
+        do { _ = try await client.registerPush(token: "test", sandbox: true, pairing: "test-pairing"); XCTFail("unprotected route") } catch APIError.badURL {}
+        XCTAssertNil(BotModelRequestStub.capturedRequest)
+    }
+
     func testUpdatesModelAndReasoningThroughTheNarrowRoute() async throws {
         let updated = try await client.updateModel(
             botId: "bot-1",
